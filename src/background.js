@@ -1,4 +1,7 @@
-import { activityWebURL, contentWebURL, Eminus, EminusError, signIn, WEB } from "./lib/api.js";
+import { Eminus, EminusError, signIn } from "./lib/api.js";
+import { grade, roughly } from "./lib/format.js";
+import { appURL, COURSE_LIST, eminusURL, isEminus, WEB } from "./lib/links.js";
+import { countLabel, dueWithinADay, elementRef, unread } from "./lib/model.js";
 import { getSettings } from "./lib/settings.js";
 import { mapLimit, readToken } from "./lib/util.js";
 import { clearCredentials, loadCredentials, saveCredentials } from "./lib/vault.js";
@@ -9,6 +12,10 @@ const CONTENT_EVERY_MS = 30 * 60_000;
 const FRESH_WINDOW_MS = 3 * 86_400_000;
 const FEED_LIMIT = 120;
 const ICON = chrome.runtime.getURL("icons/icon128.png");
+// Lo que pertenece a una cuenta: se borra al cerrar sesión o al entrar con otra cuenta.
+const ACCOUNT_KEYS = ["data", "known", "feed", "reminded"];
+// El número del ícono se calcula con esto; cualquier cambio en estas claves lo recalcula.
+const BADGE_INPUTS = ["feed", "data", "status", "settings"];
 
 const local = chrome.storage.local;
 
@@ -27,12 +34,18 @@ async function setSession(token, source) {
   if (claims.exp && claims.exp < Date.now()) return false;
   const { data } = await local.get("data");
   // Otra cuenta: empezar de cero para no mezclar pendientes ni avisos.
-  if (claims.account && data?.account && data.account !== claims.account) {
-    await local.remove(["data", "known", "feed", "reminded"]);
-  }
-  await local.set({ session: { token, exp: claims.exp, account: claims.account, source, savedAt: Date.now() } });
-  await local.set({ status: { state: "ok" } });
+  if (claims.account && data?.account && data.account !== claims.account) await local.remove(ACCOUNT_KEYS);
+  await local.set({
+    session: { token, exp: claims.exp, account: claims.account, source, savedAt: Date.now() },
+    status: { state: "ok" },
+  });
   return true;
+}
+
+// Eminus dio la sesión por vencida: se conserva lo guardado y se pide entrar otra vez.
+async function expireSession() {
+  await local.remove("session");
+  await local.set({ status: { state: "signedOut", at: Date.now() } });
 }
 
 async function validToken() {
@@ -80,31 +93,32 @@ async function runSync(reason) {
       if (!token) throw error;
       await pull(new Eminus(token), reason);
     }
-    await local.set({ status: { state: "ok", at: Date.now() } });
+    if (await getSession()) await local.set({ status: { state: "ok", at: Date.now() } });
     return { ok: true };
   } catch (error) {
     const kind = error?.kind || "network";
-    const { status: prev } = await local.get("status");
-    await local.set({ status: { state: kind === "signedOut" ? "signedOut" : "error", kind, message: error.message, at: Date.now() } });
     if (kind === "signedOut") {
-      await local.remove("session");
+      const { status: prev } = await local.get("status");
+      await expireSession();
       if (prev?.state !== "signedOut") {
         notify("session", {
           title: "Tu sesión de Eminus venció",
           message: "Abre Eminus o entra desde la extensión para seguir recibiendo avisos.",
         });
       }
+    } else {
+      await local.set({ status: { state: "error", kind, message: error.message, at: Date.now() } });
     }
     return { ok: false, kind, message: error.message };
   } finally {
     await local.set({ syncing: false });
-    await updateBadge();
   }
 }
 
 async function pull(api, reason) {
-  const store = await local.get(["data", "known", "feed"]);
+  const store = await local.get(["data", "known"]);
   const prev = store.data || {};
+  const account = readToken(api.token).account;
   const now = Date.now();
 
   const [courses, profile, counters] = await Promise.all([
@@ -146,8 +160,12 @@ async function pull(api, reason) {
     contentAt = now;
   }
 
+  // La sesión cambió mientras se descargaba (cerró sesión u otra cuenta): esto ya no le corresponde.
+  const session = await getSession();
+  if (!session || (account && session.account && session.account !== account)) return;
+
   const data = {
-    account: readToken((await getSession())?.token).account || prev.account,
+    account: account || prev.account,
     profile,
     profileAt: profile === prev.profile ? prev.profileAt : now,
     courses,
@@ -159,8 +177,9 @@ async function pull(api, reason) {
   };
 
   const { known, events } = diff(store.known, data, okCourses);
-  const feed = [...events, ...(store.feed || [])].slice(0, FEED_LIMIT);
-  await local.set({ data, known, feed });
+  // Se lee el feed justo antes de escribir para no deshacer lo marcado como leído mientras tanto.
+  const { feed = [] } = await local.get("feed");
+  await local.set({ data, known, feed: [...events, ...feed].slice(0, FEED_LIMIT) });
   await announce(events.filter((e) => e.notify));
 }
 
@@ -212,7 +231,7 @@ function diff(known, data, okCourses) {
     const quiet = first || !knownCourses.has(courseId) || !known?.contentReady;
     for (const unit of units) {
       for (const el of unit.elements || []) {
-        const key = `${courseId}-${el.id}`;
+        const key = elementRef(courseId, el.id);
         if (next.content[key]) continue;
         next.content[key] = 1;
         const fresh = (el.publishedAt ?? 0) > now - FRESH_WINDOW_MS;
@@ -257,17 +276,43 @@ function diff(known, data, okCourses) {
 
 // ---------- Avisos ----------
 
-function remaining(ms) {
-  const min = Math.max(1, Math.round(ms / 60_000));
-  if (min < 60) return `${min} min`;
-  const h = Math.round(min / 60);
-  if (h < 48) return `${h} h`;
-  return `${Math.round(h / 24)} días`;
-}
+// El id de cada aviso empieza con su destino; onClicked lo abre.
+const toActivity = (courseId, activityId) => `act|${courseId}|${activityId}`;
+const toElement = (courseId, elementId) => `el|${courseId}|${elementId}`;
+const join = (...parts) => parts.filter(Boolean).join(" · ");
 
-async function notify(id, { title, message, context }) {
+// Por cada tipo de novedad: qué ajuste la permite, a dónde lleva y cómo se anuncia.
+const NOTICES = {
+  activity: {
+    setting: "activities",
+    target: (e) => toActivity(e.courseId, e.activityId),
+    show: (e) => ({ title: "Nueva actividad", message: e.title, context: join(e.course, e.deadline ? `vence en ${roughly(e.deadline - Date.now())}` : "") }),
+  },
+  extension: {
+    setting: "activities",
+    target: (e) => toActivity(e.courseId, e.activityId),
+    show: (e) => ({ title: "Se amplió la fecha límite", message: e.title, context: join(e.course, `ahora vence en ${roughly(e.deadline - Date.now())}`) }),
+  },
+  grade: {
+    setting: "grades",
+    target: (e) => toActivity(e.courseId, e.activityId),
+    show: (e) => ({ title: `Calificación: ${grade(e.grade)}${e.maxGrade ? " / " + grade(e.maxGrade) : ""}`, message: e.title, context: e.course }),
+  },
+  content: {
+    setting: "content",
+    target: (e) => toElement(e.courseId, e.elementId),
+    show: (e) => ({ title: "Contenido nuevo", message: e.title, context: join(e.course, e.unit) }),
+  },
+  inbox: {
+    setting: "inbox",
+    target: (e) => `web|${e.sub}`,
+    show: (e) => ({ title: "Eminus", message: `Tienes ${e.title}.`, context: "Toca para abrir Eminus" }),
+  },
+};
+
+async function notify(target, { title, message, context }) {
   try {
-    await chrome.notifications.create(`${id}|${Math.random().toString(36).slice(2, 7)}`, {
+    await chrome.notifications.create(`${target}|${Math.random().toString(36).slice(2, 7)}`, {
       type: "basic",
       iconUrl: ICON,
       title,
@@ -283,13 +328,7 @@ async function notify(id, { title, message, context }) {
 async function announce(events) {
   if (!events.length) return;
   const settings = await getSettings();
-  const allowed = events.filter((e) => {
-    if (e.kind === "activity" || e.kind === "extension") return settings.notify.activities;
-    if (e.kind === "content") return settings.notify.content;
-    if (e.kind === "grade") return settings.notify.grades;
-    if (e.kind === "inbox") return settings.notify.inbox;
-    return true;
-  });
+  const allowed = events.filter((e) => NOTICES[e.kind] && settings.notify[NOTICES[e.kind].setting]);
   // Muchas novedades a la vez se agrupan en un solo aviso.
   if (allowed.length > 3) {
     const courses = [...new Set(allowed.map((e) => e.course).filter(Boolean))];
@@ -299,39 +338,7 @@ async function announce(events) {
       context: courses.slice(0, 3).join(" · "),
     });
   }
-  for (const e of allowed) {
-    if (e.kind === "activity") {
-      await notify(`act|${e.courseId}|${e.activityId}`, {
-        title: "Nueva actividad",
-        message: e.title,
-        context: [e.course, e.deadline ? `vence en ${remaining(e.deadline - Date.now())}` : ""].filter(Boolean).join(" · "),
-      });
-    } else if (e.kind === "grade") {
-      await notify(`act|${e.courseId}|${e.activityId}`, {
-        title: `Calificación: ${fmtGrade(e.grade)}${e.maxGrade ? " / " + fmtGrade(e.maxGrade) : ""}`,
-        message: e.title,
-        context: e.course,
-      });
-    } else if (e.kind === "extension") {
-      await notify(`act|${e.courseId}|${e.activityId}`, {
-        title: "Se amplió la fecha límite",
-        message: e.title,
-        context: [e.course, `ahora vence en ${remaining(e.deadline - Date.now())}`].filter(Boolean).join(" · "),
-      });
-    } else if (e.kind === "content") {
-      await notify(`el|${e.courseId}|${e.elementId}`, {
-        title: "Contenido nuevo",
-        message: e.title,
-        context: [e.course, e.unit].filter(Boolean).join(" · "),
-      });
-    } else if (e.kind === "inbox") {
-      await notify(`web|${e.sub}`, { title: "Eminus", message: `Tienes ${e.title}.`, context: "Toca para abrir Eminus" });
-    }
-  }
-}
-
-function fmtGrade(n) {
-  return Number.isInteger(n) ? String(n) : n.toFixed(1);
+  for (const e of allowed) await notify(NOTICES[e.kind].target(e), NOTICES[e.kind].show(e));
 }
 
 // Recordatorios de fecha límite: se revisan cada minuto sin tocar la red.
@@ -353,8 +360,8 @@ async function tick() {
     if (crossed.length) {
       entry.sent = [...entry.sent, ...crossed];
       changed = true;
-      await notify(`act|${a.courseId}|${a.id}`, {
-        title: `Vence en ${remaining(left)}`,
+      await notify(toActivity(a.courseId, a.id), {
+        title: `Vence en ${roughly(left)}`,
         message: a.title,
         context: names[a.courseId] || "Eminus",
       });
@@ -362,26 +369,31 @@ async function tick() {
     next[a.key] = entry;
   }
   if (changed || Object.keys(next).length !== Object.keys(reminded).length) await local.set({ reminded: next });
-  await updateBadge();
 }
 
 async function updateBadge() {
   const settings = await getSettings();
-  const { feed = [], data, status } = await local.get(["feed", "data", "status"]);
+  const { feed, data, status } = await local.get(["feed", "data", "status"]);
   if (status?.state === "signedOut") {
     await chrome.action.setBadgeBackgroundColor({ color: "#9AA0A6" });
     return chrome.action.setBadgeText({ text: "!" });
   }
   if (!settings.badge) return chrome.action.setBadgeText({ text: "" });
-  const unread = feed.filter((e) => !e.read).length;
-  if (unread) {
+  const count = unread(feed).length;
+  if (count) {
     await chrome.action.setBadgeBackgroundColor({ color: "#5B5BD6" });
-    return chrome.action.setBadgeText({ text: unread > 99 ? "99+" : String(unread) });
+    return chrome.action.setBadgeText({ text: countLabel(count) });
   }
-  const now = Date.now();
-  const soon = (data?.activities || []).filter((a) => !a.submitted && a.deadline > now && a.deadline - now < 86_400_000).length;
+  const soon = dueWithinADay(data?.activities).length;
   await chrome.action.setBadgeBackgroundColor({ color: "#E5484D" });
   await chrome.action.setBadgeText({ text: soon ? String(soon) : "" });
+}
+
+// En fila, para que una actualización vieja no escriba encima de una nueva.
+let badgeQueue = Promise.resolve();
+function refreshBadge() {
+  badgeQueue = badgeQueue.then(updateBadge, updateBadge);
+  return badgeQueue;
 }
 
 async function schedule() {
@@ -396,17 +408,12 @@ async function schedule() {
 
 // ---------- Abrir cosas ----------
 
-async function openApp(params) {
-  const url = chrome.runtime.getURL("src/ui/app.html") + "?" + new URLSearchParams({ tab: "1", ...params });
-  await chrome.tabs.create({ url });
-}
-
 // Abre una página de Eminus: si ya hay una pestaña de Eminus, la reutiliza y la trae al frente;
 // si no, abre una nueva. `preferTabId` es la pestaña desde la que se pidió (el panel flotante).
 async function openEminusTab(url, preferTabId) {
   let tab = null;
   if (preferTabId != null) tab = await chrome.tabs.get(preferTabId).catch(() => null);
-  if (!tab?.url?.startsWith("https://eminus.uv.mx/")) {
+  if (!isEminus(tab?.url)) {
     const tabs = await chrome.tabs.query({ url: "https://eminus.uv.mx/*" }).catch(() => []);
     const [current] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
     tab = tabs.find((t) => t.id === current?.id) || tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0] || null;
@@ -419,20 +426,13 @@ async function openEminusTab(url, preferTabId) {
   }
 }
 
-// bridge.js elige el curso y termina la navegación dentro de Eminus.
-async function openInEminus({ courseId, activityId, unitId }, tabId) {
-  let url = WEB + "page/course/list";
-  if (courseId && activityId) url = activityWebURL(courseId, activityId);
-  else if (courseId) url = contentWebURL(courseId, unitId);
-  await openEminusTab(url, tabId);
-}
-
 chrome.notifications.onClicked.addListener(async (id) => {
   chrome.notifications.clear(id);
   const [kind, a, b] = id.split("|");
+  const openApp = (params) => chrome.tabs.create({ url: appURL({ tab: "1", ...params }) });
   if (kind === "act") await openApp({ view: "activity", c: a, a: b });
   else if (kind === "el") await openApp({ view: "element", c: a, e: b });
-  else if (kind === "web") await openEminusTab(WEB + "page/course/list");
+  else if (kind === "web") await openEminusTab(COURSE_LIST);
   else if (kind === "session") await openEminusTab(WEB);
   else await openApp({ view: "feed" });
 });
@@ -441,7 +441,7 @@ chrome.notifications.onClicked.addListener(async (id) => {
 
 const handlers = {
   async webToken(msg, sender) {
-    if (!sender.url?.startsWith("https://eminus.uv.mx/")) return { ok: false };
+    if (!isEminus(sender.url)) return { ok: false };
     const token = String(msg.token || "");
     const session = await getSession();
     if (!token || session?.token === token) return { ok: true };
@@ -449,9 +449,8 @@ const handlers = {
     if (!claims.exp || claims.exp < Date.now()) return { ok: false };
     // Se conserva un token más largo obtenido por la extensión, salvo que cambie la cuenta.
     if (session?.exp && session.exp > claims.exp && session.account === claims.account) return { ok: true };
-    const wasSignedOut = !session;
     await setSession(token, "web");
-    if (wasSignedOut) sync("login");
+    if (!session || session.account !== claims.account) sync("login");
     return { ok: true };
   },
 
@@ -469,19 +468,15 @@ const handlers = {
 
   async logout() {
     await clearCredentials();
-    await local.remove(["session", "data", "known", "feed", "reminded"]);
+    await local.remove(["session", ...ACCOUNT_KEYS]);
     await local.set({ status: { state: "signedOut" } });
-    await updateBadge();
     return { ok: true };
   },
 
   // La sesión dejó de servir en una vista de detalle: intenta renovarla y, si no, pide entrar otra vez.
   async expire() {
     const token = await renew().catch(() => null);
-    if (token) return { ok: true };
-    await local.remove("session");
-    await local.set({ status: { state: "signedOut", at: Date.now() } });
-    await updateBadge();
+    if (!token) await expireSession();
     return { ok: true };
   },
 
@@ -493,69 +488,72 @@ const handlers = {
     return { token: await validToken().catch(() => null) };
   },
 
+  // Sin `ids`, marca todo.
   async markRead(msg) {
     const { feed = [] } = await local.get("feed");
     const ids = msg.ids ? new Set(msg.ids) : null;
-    const refs = msg.refs ? new Set(msg.refs) : null;
-    const next = feed.map((e) => (!ids && !refs) || ids?.has(e.id) || refs?.has(e.ref) ? { ...e, read: true } : e);
-    await local.set({ feed: next });
-    await updateBadge();
-    return { ok: true };
-  },
-
-  async settingsChanged() {
-    await schedule();
-    await updateBadge();
+    await local.set({ feed: feed.map((e) => (!ids || ids.has(e.id) ? { ...e, read: true } : e)) });
     return { ok: true };
   },
 
   async openInEminus(msg, sender) {
-    await openInEminus(msg, sender.tab?.id);
+    await openEminusTab(eminusURL(msg), sender.tab?.id);
     return { ok: true };
   },
 
   // bridge.js lo pide antes de abrir una actividad o el contenido de un curso.
   async enterCourse(msg, sender) {
-    if (!sender.url?.startsWith("https://eminus.uv.mx/") || !/^\d+$/.test(String(msg.courseId))) return { ok: false };
+    if (!isEminus(sender.url) || !/^\d+$/.test(String(msg.courseId))) return { ok: false };
     const token = String(msg.token || "") || (await validToken().catch(() => null));
     if (!token) return { ok: false };
-    await new Eminus(token).enterCourse(msg.courseId, msg.moduleId === 1 ? 1 : 5);
+    await new Eminus(token).enterCourse(msg.courseId, msg.kind);
     return { ok: true };
   },
 
   // «Abrir Eminus» desde cualquier vista: reutiliza la pestaña de Eminus si existe. Solo hacia eminus.uv.mx.
   async navigate(msg, sender) {
     const url = String(msg.url || "");
-    if (!url.startsWith("https://eminus.uv.mx/")) return { ok: false };
+    if (!isEminus(url)) return { ok: false };
     await openEminusTab(url, sender.tab?.id);
     return { ok: true };
   },
-
 };
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = handlers[msg?.type];
   if (!handler) return false;
-  Promise.resolve(handler(msg, sender))
+  Promise.resolve()
+    .then(() => handler(msg, sender))
     .then(reply)
-    .catch((error) => reply({ ok: false, message: error?.message || String(error) }));
+    .catch((error) => reply({ ok: false, kind: error?.kind, message: error?.message || String(error) }));
   return true;
 });
 
-chrome.alarms.onAlarm.addListener((alarm) => {
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== "local") return;
+  if (changes.settings) schedule();
+  if (BADGE_INPUTS.some((key) => key in changes)) refreshBadge();
+});
+
+chrome.alarms.onAlarm.addListener(async (alarm) => {
   if (alarm.name === SYNC_ALARM) sync("alarm");
-  else if (alarm.name === TICK_ALARM) tick();
+  else if (alarm.name === TICK_ALARM) {
+    await tick();
+    // Lo que vence en 24 h cambia con el tiempo, no solo con los datos.
+    await refreshBadge();
+  }
 });
 
 chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   await schedule();
-  await updateBadge();
   const session = await getSession();
   if (session) sync("startup");
   else if (reason === "install") await local.set({ status: { state: "signedOut" } });
+  await refreshBadge();
 });
 
 chrome.runtime.onStartup.addListener(async () => {
   await schedule();
+  await refreshBadge();
   sync("startup");
 });

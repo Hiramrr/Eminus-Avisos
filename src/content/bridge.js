@@ -85,7 +85,7 @@
     sessionStorage.removeItem(NAV_KEY);
     // Elegir el curso en el servidor con la sesión de esta página, como hace la web al entrar a un curso.
     try {
-      await chrome.runtime.sendMessage({ type: "enterCourse", courseId: target.c, moduleId: target.kind === "activity" ? 5 : 1, token: read() });
+      await chrome.runtime.sendMessage({ type: "enterCourse", courseId: target.c, kind: target.kind, token: read() });
     } catch {
       /* sin respuesta de la extensión: se intenta igual */
     }

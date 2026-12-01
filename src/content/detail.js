@@ -1,7 +1,8 @@
 // En la página de una actividad abierta desde la extensión (fuera del marco de Eminus),
 // un botón flotante para volver a Eminus.
-(() => {
+(async () => {
   if (window.top !== window || document.getElementById("emx-back")) return;
+  const { COURSE_LIST } = await import(chrome.runtime.getURL("src/lib/links.js"));
   const FONT_URL = chrome.runtime.getURL("src/ui/fonts/GoogleSansFlex.woff2");
   const host = document.createElement("div");
   host.id = "emx-back";
@@ -16,7 +17,7 @@
   a:hover { transform: translateY(-1px); }
   a:focus-visible { outline: 3px solid #dcc7f4; outline-offset: 3px; }
 </style>
-<a href="https://eminus.uv.mx/eminus4/page/course/list">
+<a href="${COURSE_LIST}">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>
   Volver a Eminus
 </a>`;

@@ -69,7 +69,11 @@
     {
       "resources": [
         "src/ui/app.html",
-        "src/ui/fonts/GoogleSansFlex.woff2"
+        "src/ui/fonts/GoogleSansFlex.woff2",
+        "src/lib/format.js",
+        "src/lib/model.js",
+        "src/lib/settings.js",
+        "src/lib/links.js"
       ],
       "matches": [
         "https://eminus.uv.mx/*"

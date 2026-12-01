@@ -1,7 +1,9 @@
-import { Eminus, EminusError, WEB } from "../lib/api.js";
-import { DEFAULT_SETTINGS, getSettings, REMINDER_OPTIONS } from "../lib/settings.js";
+import { Eminus, EminusError } from "../lib/api.js";
+import { ago, clock, countdown, DAY, dueGroup, dueLabel, grade, greeting, GROUP_ORDER, longDate, shortDate, size, startOfDay, urgency } from "../lib/format.js";
+import { COURSE_LIST, EMINUS_ORIGIN, WEB } from "../lib/links.js";
+import { activityRef, countLabel, elementRef, unread, upcoming } from "../lib/model.js";
+import { DEFAULT_SETTINGS, REMINDER_OPTIONS, saveSettings, SYNC_OPTIONS, withDefaults } from "../lib/settings.js";
 import { fold } from "../lib/util.js";
-import { ago, clock, countdown, dueLabel, grade, greeting, longDate, shortDate, size, startOfDay, urgency } from "./format.js";
 import { plain, renderRich } from "./richtext.js";
 
 const params = new URLSearchParams(location.search);
@@ -10,8 +12,7 @@ const MODE = params.has("embed") ? "embed" : params.has("panel") ? "panel" : par
 document.body.classList.add(MODE === "popup" ? "popup" : MODE === "tab" ? "wide" : MODE);
 
 const root = document.getElementById("app");
-const KEYS = ["session", "data", "feed", "status", "syncing"];
-const DAY = 86_400_000;
+const KEYS = ["session", "data", "feed", "status", "syncing", "settings"];
 const OVERDUE_WINDOW = 14 * DAY;
 // Eminus casi siempre manda el mismo color (#1697A6) para todos los cursos; se asigna uno propio.
 const PALETTE = ["#9b7be0", "#4fb3a4", "#e2856a", "#d2a93c", "#6f9ee8", "#d97aa6", "#7fb86a", "#c98a4b", "#5fa8c9", "#b98fd6"];
@@ -56,8 +57,6 @@ function shapePath({ n, a, sq }) {
   document.head.append(Object.assign(document.createElement("style"), { textContent: css }));
 })();
 
-const KIND_SHAPE = { activity: 1, content: 3, grade: 4, extension: 0, inbox: 2 };
-
 let S = {};
 let settings = { ...DEFAULT_SETTINGS };
 let tab = "agenda";
@@ -66,12 +65,12 @@ let animateNext = true; // animación de entrada solo al abrir o cambiar de pest
 let query = "";
 let stack = [];
 let windowId = null;
-const cache = new Map();
+const detailCache = () => ({ details: new Map(), elementFiles: new Map() });
+let cache = detailCache();
 // Qué materias, unidades y archivos están desplegados en la pestaña Contenido.
 const openCourses = new Set();
 const openUnits = new Set();
 const openFiles = new Set();
-const elementFiles = new Map();
 
 chrome.windows?.getCurrent?.().then((w) => (windowId = w.id)).catch(() => {});
 
@@ -149,16 +148,22 @@ const currentCourses = () => courses().filter((c) => c.current);
 const course = (id) => courses().find((c) => c.id === id);
 const activities = () => S.data?.activities || [];
 const feed = () => S.feed || [];
-const unreadRefs = () => new Set(feed().filter((e) => !e.read && e.kind !== "grade").map((e) => e.ref));
 
-function color(courseId) {
-  const c = course(courseId);
-  if (c?.color && c.color.toLowerCase() !== "#1697a6") return c.color;
-  const index = currentCourses().findIndex((x) => x.id === courseId);
-  if (index >= 0) return PALETTE[index % PALETTE.length];
-  let hash = 0;
-  for (const ch of String(courseId)) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return PALETTE[hash % PALETTE.length];
+const ACTIVITY_KINDS = new Set(["activity", "extension", "grade"]);
+
+function unreadRefs(target) {
+  const events = unread(feed());
+  const matching = target === "content"
+    ? events.filter((e) => e.kind === "content")
+    : events.filter((e) => ACTIVITY_KINDS.has(e.kind) && e.kind !== "grade");
+  return new Set(matching.map((e) => e.ref));
+}
+
+function markTargetRead(ref, target) {
+  const ids = unread(feed())
+    .filter((e) => e.ref === ref && (target === "content" ? e.kind === "content" : ACTIVITY_KINDS.has(e.kind)))
+    .map((e) => e.id);
+  if (ids.length) send({ type: "markRead", ids });
 }
 
 function pending(now = Date.now()) {
@@ -239,8 +244,9 @@ function header() {
 function hero() {
   const now = Date.now();
   const list = pending(now);
-  const next = list.filter((a) => a.deadline > now).sort((a, b) => a.deadline - b.deadline)[0];
-  const week = list.filter((a) => a.deadline > now && a.deadline - now < 7 * DAY).length;
+  const future = upcoming(activities(), now);
+  const next = future[0];
+  const week = future.filter((a) => a.deadline - now < 7 * DAY).length;
   const late = list.filter((a) => a.deadline && a.deadline <= now).length;
   if (!S.data) return h("div", { class: "hero" }, h("div", { class: "hero-top" }, "Cargando tus entregas…"), h("div", { class: "big text" }, h("b", {}, "—")));
   if (!next) {
@@ -284,9 +290,8 @@ function bigCountdown(deadline) {
 }
 
 function tiles() {
-  const now = Date.now();
-  const due = pending(now).filter((a) => a.deadline > now).length;
-  const unread = feed().filter((e) => !e.read).length;
+  const due = upcoming(activities()).length;
+  const fresh = unread(feed());
   const t = (id, label, iconName, n, hot) =>
     h(
       "button",
@@ -303,14 +308,14 @@ function tiles() {
       },
       icon(iconName),
       label,
-      n ? h("span", { class: `count ${hot ? "hot" : ""} ${n < 100 ? "sh-4" : ""}` }, n > 99 ? "99+" : n) : null,
+      n ? h("span", { class: `count ${hot ? "hot" : ""} ${n < 100 ? "sh-4" : ""}` }, countLabel(n)) : null,
     );
-  const freshContent = feed().filter((e) => !e.read && e.kind === "content").length;
+  const freshContent = fresh.filter((e) => e.kind === "content").length;
   return h(
     "nav",
     { class: "tiles", role: "tablist" },
     t("agenda", "Agenda", "agenda", due),
-    t("feed", "Novedades", "bell", unread, true),
+    t("feed", "Novedades", "bell", fresh.length, true),
     t("courses", "Cursos", "course", 0),
     t("content", "Contenido", "folder", freshContent, true),
   );
@@ -352,15 +357,18 @@ function openPanel() {
 }
 
 // El service worker reutiliza la pestaña de Eminus si ya está abierta; si no, abre una nueva.
-function openWeb(url = WEB + "page/course/list") {
-  send({ type: "navigate", url }).then((res) => {
-    if (res?.ok === false) toast("No se pudo abrir Eminus");
-    else if (MODE === "popup") window.close();
-  });
+async function navigateEminus(message) {
+  const res = await send(message);
+  if (res?.ok === false) toast((message.type === "openInEminus" && res.message) || "No se pudo abrir Eminus");
+  else if (MODE === "popup") window.close();
+}
+
+function openWeb(url = COURSE_LIST) {
+  navigateEminus({ type: "navigate", url });
 }
 
 function closeEmbed() {
-  window.parent.postMessage({ emx: "close" }, "https://eminus.uv.mx");
+  window.parent.postMessage({ emx: "close" }, EMINUS_ORIGIN);
 }
 
 function emptyState(iconName, title, text) {
@@ -378,15 +386,19 @@ function row({ badge, title, sub, value, onclick, cls = "", tag, label }) {
 }
 
 // Un solo ícono para todas las materias; el color distingue cada una.
-function shapeFor(courseId) {
-  const index = currentCourses().findIndex((x) => x.id === courseId);
-  let n = index;
-  if (n < 0) for (const ch of String(courseId)) n = (Math.max(n, 0) * 31 + ch.charCodeAt(0)) >>> 0;
-  return n % SHAPES.length;
+function courseLook(courseId) {
+  let index = currentCourses().findIndex((c) => c.id === courseId);
+  if (index < 0) {
+    index = 0;
+    for (const ch of String(courseId)) index = (index * 31 + ch.charCodeAt(0)) >>> 0;
+  }
+  return { color: course(courseId)?.color || PALETTE[index % PALETTE.length], shape: index % SHAPES.length };
 }
 
-const courseBadge = (courseId) =>
-  h("span", { class: `badge course sh-${shapeFor(courseId)}`, style: { "--c": color(courseId) }, svg: "course", title: course(courseId)?.title || "" });
+function courseBadge(courseId) {
+  const { color, shape } = courseLook(courseId);
+  return h("span", { class: `badge course sh-${shape}`, style: { "--c": color }, svg: "course", title: course(courseId)?.title || "" });
+}
 
 // ---------- Agenda ----------
 
@@ -435,7 +447,10 @@ function renderAgenda() {
       .filter((a) => a.submitted && matches(a.title, course(a.courseId)?.title))
       .sort((a, b) => (b.submittedAt || b.deadline || 0) - (a.submittedAt || a.deadline || 0));
     if (!done.length) out.push(emptyState(query ? "lens" : "check", query ? "Sin resultados" : "Aún no hay entregas", query ? `Nada coincide con «${query}».` : null));
-    else out.push(groupTitle("Entregadas", done.length), h("div", { class: "list" }, done.slice(0, 100).map((a) => activityRow(a))));
+    else {
+      const fresh = unreadRefs("activity");
+      out.push(groupTitle("Entregadas", done.length), h("div", { class: "list" }, done.slice(0, 100).map((a) => activityRow(a, fresh))));
+    }
     return out;
   }
 
@@ -444,20 +459,15 @@ function renderAgenda() {
     out.push(query ? emptyState("lens", "Sin resultados", `Nada coincide con «${query}».`) : emptyState("check", "Nada pendiente", "Cuando haya entregas aparecerán aquí."));
     return out;
   }
-  const groups = [
-    ["Vencidas", (a) => a.deadline && a.deadline <= now, (a, b) => b.deadline - a.deadline],
-    ["Hoy", (a) => a.deadline > now && startOfDay(a.deadline) === startOfDay(now)],
-    ["Mañana", (a) => a.deadline > now && startOfDay(a.deadline) === startOfDay(now + DAY)],
-    ["Esta semana", (a) => a.deadline > now && startOfDay(a.deadline) > startOfDay(now + DAY) && a.deadline - startOfDay(now) < 7 * DAY],
-    ["Más adelante", (a) => a.deadline && a.deadline - startOfDay(now) >= 7 * DAY],
-    ["Sin fecha límite", (a) => !a.deadline],
-  ];
-  const used = new Set();
-  for (const [name, test, sort] of groups) {
-    const items = list.filter((a) => !used.has(a.key) && test(a)).sort(sort || ((a, b) => (a.deadline || 0) - (b.deadline || 0)));
+  const groups = new Map(GROUP_ORDER.map((name) => [name, []]));
+  for (const a of list) groups.get(dueGroup(a.deadline, now)).push(a);
+  const fresh = unreadRefs("activity");
+  for (const [name, items] of groups) {
     if (!items.length) continue;
-    items.forEach((a) => used.add(a.key));
-    out.push(groupTitle(name, items.length, name === "Vencidas" ? "late" : ""), h("div", { class: "list" }, items.map((a) => activityRow(a))));
+    const deadline = items[0].deadline;
+    const late = deadline && deadline <= now;
+    if (deadline) items.sort(late ? (a, b) => b.deadline - a.deadline : (a, b) => a.deadline - b.deadline);
+    out.push(groupTitle(name, items.length, late ? "late" : ""), h("div", { class: "list" }, items.map((a) => activityRow(a, fresh))));
   }
   return out;
 }
@@ -466,9 +476,9 @@ function groupTitle(text, n, cls = "", action = null) {
   return h("div", { class: `group ${cls}` }, h("span", {}, text, n != null ? h("span", { class: "n" }, n) : null), action);
 }
 
-function activityRow(a) {
+function activityRow(a, fresh) {
   const c = course(a.courseId);
-  const isNew = unreadRefs().has(a.key);
+  const isNew = fresh.has(activityRef(a.courseId, a.id));
   let when = "";
   if (a.submitted) when = a.submittedAt ? `entregada ${shortDate(a.submittedAt)}` : "entregada";
   else if (a.deadline && a.deadline <= Date.now()) when = `venció ${dueLabel(a.deadline)}`;
@@ -488,17 +498,17 @@ function activityRow(a) {
 // ---------- Novedades ----------
 
 const KIND = {
-  activity: ["Actividad nueva", "task"],
-  content: ["Contenido nuevo", "doc"],
-  grade: ["Calificación", "star"],
-  extension: ["Nueva fecha límite", "clock"],
-  inbox: ["Eminus", "mail"],
+  activity: ["Actividad nueva", "task", 1],
+  content: ["Contenido nuevo", "doc", 3],
+  grade: ["Calificación", "star", 4],
+  extension: ["Nueva fecha límite", "clock", 0],
+  inbox: ["Eminus", "mail", 2],
 };
 
 function renderFeed() {
   const items = feed();
   if (!items.length) return [h("div", { style: { height: "10px" } }), emptyState("bell", "Sin novedades", "Aquí aparecerán actividades y contenido nuevos, calificaciones y mensajes.")];
-  const unread = items.filter((e) => !e.read).length;
+  const unreadCount = unread(items).length;
   const now = Date.now();
   const bucket = (t) => {
     const d = Math.round((startOfDay(now) - startOfDay(t)) / DAY);
@@ -510,7 +520,7 @@ function renderFeed() {
   for (const e of items) {
     const b = bucket(e.at);
     if (b !== last) {
-      const action = last === null && unread ? h("button", { class: "text-btn", onclick: () => send({ type: "markRead" }) }, "Marcar como leído") : null;
+      const action = last === null && unreadCount ? h("button", { class: "text-btn", onclick: () => send({ type: "markRead" }) }, "Marcar como leído") : null;
       out.push(groupTitle(b, null, "", action));
       list = h("div", { class: "list" });
       out.push(list);
@@ -522,27 +532,29 @@ function renderFeed() {
 }
 
 function feedRow(e) {
-  const [label, iconName] = KIND[e.kind] || KIND.inbox;
+  const [label, iconName, shape] = KIND[e.kind] || KIND.inbox;
   const sub = [label, e.course, e.kind === "content" ? e.unit : null, ago(e.at)].filter(Boolean).join(" · ");
   let value = null;
   if (e.kind === "grade") value = h("span", { class: "value done" }, grade(e.grade) + (e.maxGrade ? `/${grade(e.maxGrade)}` : ""));
   else if ((e.kind === "activity" || e.kind === "extension") && e.deadline > Date.now()) {
-    const a = activities().find((x) => x.key === e.ref);
+    const a = activities().find((x) => activityRef(x.courseId, x.id) === e.ref);
     if (!a?.submitted) value = h("span", { class: `value is-${urgency(e.deadline)}`, "data-deadline": e.deadline, "data-fmt": "value" }, countdown(e.deadline));
   } else if (e.kind === "inbox") value = icon("arrow", "chev");
 
   return row({
-    badge: h("span", { class: `badge k-${e.kind} sh-${KIND_SHAPE[e.kind] ?? 2}`, svg: iconName }),
+    badge: h("span", { class: `badge k-${e.kind} sh-${shape}`, svg: iconName }),
     title: e.title,
     sub,
     value,
     cls: e.read ? "read" : "unread",
     label: `${e.read ? "" : "Sin leer: "}${label}: ${e.title}`,
     onclick: () => {
-      if (!e.read) send({ type: "markRead", ids: [e.id] });
       if (e.kind === "content") openElement(e.courseId, e.elementId, e.unitId);
-      else if (e.kind === "inbox") openWeb();
-      else openActivity(e.courseId, e.activityId);
+      else {
+        if (!e.read && !ACTIVITY_KINDS.has(e.kind)) send({ type: "markRead", ids: [e.id] });
+        if (e.kind === "inbox") openWeb();
+        else openActivity(e.courseId, e.activityId);
+      }
     },
   });
 }
@@ -550,10 +562,11 @@ function feedRow(e) {
 // ---------- Cursos ----------
 
 function renderCourses() {
-  const now = Date.now();
-  if (!currentCourses().length) return [h("div", { style: { height: "10px" } }), emptyState("book", "Sin cursos vigentes", "Cuando tengas cursos activos en Eminus aparecerán aquí.")];
-  const unread = feed().filter((e) => !e.read);
-  const list = currentCourses().filter((c) => matches(c.title));
+  const current = currentCourses();
+  if (!current.length) return [h("div", { style: { height: "10px" } }), emptyState("book", "Sin cursos vigentes", "Cuando tengas cursos activos en Eminus aparecerán aquí.")];
+  const freshEvents = unread(feed());
+  const future = upcoming(activities());
+  const list = current.filter((c) => matches(c.title));
   const out = [h("div", { class: "tools" }, searchBox("Buscar materia"))];
   if (!list.length) return [...out, emptyState("lens", "Sin resultados", `Ninguna materia coincide con «${query}».`)];
   out.push(groupTitle("Cursos actuales", list.length));
@@ -562,10 +575,8 @@ function renderCourses() {
       "div",
       { class: "list" },
       list.map((c) => {
-        const todo = activities()
-          .filter((a) => a.courseId === c.id && !a.submitted && a.deadline > now)
-          .sort((a, b) => a.deadline - b.deadline);
-        const fresh = unread.filter((e) => e.courseId === c.id).length;
+        const todo = future.filter((a) => a.courseId === c.id);
+        const fresh = freshEvents.filter((e) => e.courseId === c.id).length;
         const sub = todo.length ? `${plural(todo.length, "pendiente", "pendientes")} · la próxima en ${countdown(todo[0].deadline)}` : "Sin pendientes";
         return row({
           badge: courseBadge(c.id),
@@ -589,7 +600,7 @@ function renderCourses() {
 function renderContent() {
   const list = currentCourses();
   if (!list.length) return [h("div", { style: { height: "10px" } }), emptyState("folder", "Sin contenido", "Cuando tengas cursos activos, su contenido aparecerá aquí.")];
-  const fresh = unreadRefs();
+  const fresh = unreadRefs("content");
   const out = [h("div", { class: "tools" }, searchBox("Buscar en el contenido"))];
   const searching = !!query.trim();
   let shown = 0;
@@ -601,11 +612,11 @@ function renderContent() {
     const total = units.reduce((n, u) => n + u.elements.length, 0);
     if (searching && !total) continue;
     shown += 1;
-    const newCount = units.reduce((n, u) => n + u.elements.filter((el) => fresh.has(`${c.id}-${el.id}`)).length, 0);
+    const newCount = units.reduce((n, u) => n + unitNewCount(c.id, u, fresh), 0);
     const isOpen = searching || openCourses.has(c.id);
     const details = h(
       "details",
-      { class: "subject", open: isOpen || null, style: { "--c": color(c.id) } },
+      { class: "subject", open: isOpen || null },
       h(
         "summary",
         {},
@@ -628,7 +639,7 @@ function renderContent() {
     if (!total) inner.append(h("p", { class: "muted", style: { margin: "2px 12px 10px" } }, "El docente aún no publica contenido."));
     for (const u of units) {
       const key = `${c.id}:${u.id}`;
-      const unitOpen = searching || units.length === 1 || openUnits.has(key) || u.elements.some((el) => fresh.has(`${c.id}-${el.id}`));
+      const unitOpen = searching || units.length === 1 || openUnits.has(key) || unitNewCount(c.id, u, fresh) > 0;
       const unit = h(
         "details",
         { class: "unit-in", open: unitOpen || null },
@@ -649,46 +660,57 @@ function renderContent() {
   return out;
 }
 
+function unitNewCount(courseId, unit, fresh) {
+  return unit.elements.filter((el) => fresh.has(elementRef(courseId, el.id))).length;
+}
+
+function elementSubtitle(el, publishedPrefix) {
+  const type = el.hasFiles ? (el.fileCount > 1 ? `${el.fileCount} archivos` : "Archivo") : "Lectura";
+  return el.publishedAt ? `${type} · ${publishedPrefix}${ago(el.publishedAt)}` : type;
+}
+
+function elementRow(courseId, unitId, el, fresh, { publishedPrefix = "", value } = {}) {
+  return row({
+    badge: elementBadge(),
+    title: el.title,
+    sub: elementSubtitle(el, publishedPrefix),
+    tag: fresh.has(elementRef(courseId, el.id)) ? "Nuevo" : null,
+    onclick: () => openElement(courseId, el.id, unitId),
+    value,
+  });
+}
+
 // Fila de un elemento: abrirlo, o desplegar y descargar sus archivos ahí mismo.
 function contentRow(courseId, unit, el, fresh) {
-  const key = `${courseId}-${el.id}`;
+  const key = elementRef(courseId, el.id);
+  const { details, elementFiles } = cache;
   const wrap = h("div", { class: "el" });
-  const sub = [el.hasFiles ? (el.fileCount > 1 ? `${el.fileCount} archivos` : "Archivo") : "Lectura", el.publishedAt ? ago(el.publishedAt) : null].filter(Boolean).join(" · ");
-  const main = row({
-    badge: elementBadge(el),
-    title: el.title,
-    sub,
-    tag: fresh.has(key) ? "Nuevo" : null,
-    onclick: () => openElement(courseId, el.id, unit.id),
-    value: el.hasFiles
-      ? h("span", {
-          class: `ibtn files-btn ${openFiles.has(key) ? "on" : ""}`,
-          role: "button",
-          tabindex: "0",
-          title: "Ver archivos para descargar",
-          "aria-label": `Archivos de ${el.title}`,
-          "aria-expanded": String(openFiles.has(key)),
-          svg: "download",
-          onclick: (e) => {
-            e.stopPropagation();
-            openFiles.has(key) ? openFiles.delete(key) : openFiles.add(key);
-            drawFiles();
-          },
-          onkeydown: (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              e.stopPropagation();
-              e.currentTarget.click();
-            }
-          },
-        })
-      : null,
-  });
+  const filesButton = el.hasFiles ? h("span", {
+    class: `ibtn files-btn ${openFiles.has(key) ? "on" : ""}`,
+    role: "button",
+    tabindex: "0",
+    title: "Ver archivos para descargar",
+    "aria-label": `Archivos de ${el.title}`,
+    "aria-expanded": String(openFiles.has(key)),
+    svg: "download",
+    onclick: (e) => {
+      e.stopPropagation();
+      openFiles.has(key) ? openFiles.delete(key) : openFiles.add(key);
+      drawFiles();
+    },
+    onkeydown: (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        e.stopPropagation();
+        e.currentTarget.click();
+      }
+    },
+  }) : null;
+  const main = elementRow(courseId, unit.id, el, fresh, { value: filesButton });
   const filesBox = h("div", { class: "el-files" });
   const drawFiles = () => {
-    const btn = main.querySelector(".files-btn");
-    btn?.classList.toggle("on", openFiles.has(key));
-    btn?.setAttribute("aria-expanded", String(openFiles.has(key)));
+    filesButton?.classList.toggle("on", openFiles.has(key));
+    filesButton?.setAttribute("aria-expanded", String(openFiles.has(key)));
     if (!openFiles.has(key)) return filesBox.replaceChildren();
     const known = elementFiles.get(key);
     if (known) {
@@ -697,7 +719,7 @@ function contentRow(courseId, unit, el, fresh) {
     }
     filesBox.replaceChildren(h("div", { class: "skel w80", style: { margin: "8px" } }));
     api()
-      .then((client) => cached(`el:${key}`, () => client.element(courseId, el.id)))
+      .then((client) => cached(details, `el:${key}`, () => client.element(courseId, el.id)))
       .then((detail) => {
         elementFiles.set(key, detail.files);
         if (wrap.isConnected) drawFiles();
@@ -742,18 +764,18 @@ function errorBox(error, retry) {
   return h("div", { class: "notice" }, h("span", {}, error?.message || "No se pudo cargar."), retry ? h("button", { onclick: retry }, "Reintentar") : null);
 }
 
-function cached(key, fn) {
-  if (!cache.has(key)) cache.set(key, fn().catch((e) => (cache.delete(key), Promise.reject(e))));
-  return cache.get(key);
+function cached(details, key, fn) {
+  if (!details.has(key)) details.set(key, fn().catch((e) => {
+    details.delete(key);
+    throw e;
+  }));
+  return details.get(key);
 }
 
 const eminusButton = (target, label) => h("button", { class: "ibtn", title: label, "aria-label": label, svg: "arrow", onclick: () => openInEminus(target) });
 
 function openInEminus(target) {
-  send({ type: "openInEminus", ...target }).then((res) => {
-    if (res && res.ok === false) toast(res.message || "No se pudo abrir Eminus");
-    else if (MODE === "popup") window.close();
-  });
+  navigateEminus({ type: "openInEminus", ...target });
 }
 
 function chip(text, cls = "", style) {
@@ -764,15 +786,16 @@ function chip(text, cls = "", style) {
 function openActivity(courseId, activityId) {
   const a = activities().find((x) => x.courseId === courseId && x.id === activityId);
   const c = course(courseId);
-  const key = `${courseId}-${activityId}`;
-  if (feed().some((e) => e.ref === key && !e.read)) send({ type: "markRead", refs: [key] });
+  const key = activityRef(courseId, activityId);
+  const { details } = cache;
+  markTargetRead(key, "activity");
   const now = Date.now();
 
   const chips = h("div", { class: "chips" });
   if (a?.submitted) chips.append(chip(a.grade != null ? `Calificada: ${grade(a.grade)}${a.maxGrade ? ` de ${grade(a.maxGrade)}` : ""}` : "Entregada", "ok"));
   else if (a?.deadline && a.deadline <= now) chips.append(chip("Vencida sin entregar", "late"));
   else chips.append(chip("Por entregar", "todo"));
-  chips.append(chip(c?.title || "Curso", "course", { "--c": color(courseId) }));
+  chips.append(chip(c?.title || "Curso", "course", { "--c": courseLook(courseId).color }));
   if (a?.maxGrade && !a.submitted) chips.append(chip(`Vale ${grade(a.maxGrade)} pts`));
   if (a?.extended) chips.append(chip("Con prórroga"));
 
@@ -789,12 +812,12 @@ function openActivity(courseId, activityId) {
     instructions.replaceChildren(h("h3", {}, "Instrucciones"), skeleton());
     try {
       const client = await api();
-      const detail = await cached(`act:${key}`, () => client.activityDetail(courseId, activityId));
+      const detail = await cached(details, `act:${key}`, () => client.activityDetail(courseId, activityId));
       const rich = renderRich(detail.description);
       instructions.replaceChildren(h("h3", {}, "Instrucciones"), rich.childNodes.length ? rich : h("p", { class: "muted", style: { margin: "0" } }, "El docente no escribió instrucciones."));
       const parts = [];
       if (detail.files.length) parts.push(h("section", { class: "card" }, h("h3", {}, "Archivos de la actividad"), filesList(detail.files)));
-      const delivery = await cached(`del:${key}`, () => client.delivery(courseId, activityId, detail)).catch(() => null);
+      const delivery = await cached(details, `del:${key}`, () => client.delivery(courseId, activityId, detail)).catch(() => null);
       if (delivery && (delivery.submitted || plain(delivery.text) || delivery.files.length || plain(delivery.feedback))) parts.push(deliveryCard(delivery, a));
       extra.replaceChildren(...parts);
     } catch (error) {
@@ -852,7 +875,7 @@ function filesList(list) {
       const btn = h(
         "button",
         { class: "file", title: `Descargar ${f.name}` },
-        h("span", { class: "badge doc", svg: "doc" }),
+        elementBadge(),
         h("span", { class: "name" }, h("span", {}, f.name), info ? h("small", {}, info) : null),
         icon("download", "dl"),
       );
@@ -909,18 +932,19 @@ function courseActivities(courseId) {
   const now = Date.now();
   const list = activities().filter((a) => a.courseId === courseId);
   if (!list.length) return [emptyState("check", "Sin actividades", "Este curso aún no tiene actividades publicadas.")];
-  const todo = list.filter((a) => !a.submitted && (!a.deadline || a.deadline > now)).sort((a, b) => (a.deadline || Infinity) - (b.deadline || Infinity));
+  const todo = upcoming(list, now).concat(list.filter((a) => !a.submitted && !a.deadline));
   const late = list.filter((a) => !a.submitted && a.deadline && a.deadline <= now).sort((a, b) => b.deadline - a.deadline);
   const done = list.filter((a) => a.submitted).sort((a, b) => (b.deadline || 0) - (a.deadline || 0));
   const out = [];
-  const group = (title, items, cls) => out.push(groupTitle(title, items.length, cls), h("div", { class: "list" }, items.map((a) => activityRow(a))));
+  const fresh = unreadRefs("activity");
+  const group = (title, items, cls) => out.push(groupTitle(title, items.length, cls), h("div", { class: "list" }, items.map((a) => activityRow(a, fresh))));
   if (todo.length) group("Por entregar", todo);
   if (late.length) group("Vencidas sin entregar", late, "late");
   if (done.length) group("Entregadas", done);
   return out;
 }
 
-function elementBadge(el) {
+function elementBadge() {
   return h("span", { class: "badge doc", svg: "doc" });
 }
 
@@ -928,13 +952,13 @@ function courseContent(courseId) {
   const units = S.data?.content?.[courseId];
   if (!units) return [h("p", { class: "foot-note" }, "El contenido se está descargando…")];
   if (!units.length) return [emptyState("book", "Sin contenido", "El docente aún no publica contenido en este curso.")];
-  const fresh = unreadRefs();
+  const fresh = unreadRefs("content");
   return [
     h(
       "div",
       { style: { "margin-top": "10px" } },
       units.map((unit, i) => {
-        const newCount = unit.elements.filter((el) => fresh.has(`${courseId}-${el.id}`)).length;
+        const newCount = unitNewCount(courseId, unit, fresh);
         const open = newCount > 0 || i === units.length - 1 || units.length <= 2;
         return h(
           "details",
@@ -944,15 +968,7 @@ function courseContent(courseId) {
             "div",
             { class: "inner" },
             unit.elements.length
-              ? unit.elements.map((el) =>
-                  row({
-                    badge: elementBadge(el),
-                    title: el.title,
-                    sub: [el.hasFiles ? (el.fileCount > 1 ? `${el.fileCount} archivos` : "Archivo") : "Lectura", el.publishedAt ? `publicado ${ago(el.publishedAt)}` : null].filter(Boolean).join(" · "),
-                    tag: fresh.has(`${courseId}-${el.id}`) ? "Nuevo" : null,
-                    onclick: () => openElement(courseId, el.id, unit.id),
-                  }),
-                )
+              ? unit.elements.map((el) => elementRow(courseId, unit.id, el, fresh, { publishedPrefix: "publicado " }))
               : h("p", { class: "muted", style: { margin: "0 10px 8px" } }, "Sin elementos publicados."),
           ),
         );
@@ -966,11 +982,12 @@ function openElement(courseId, elementId, unitId) {
   const c = course(courseId);
   const unit = S.data?.content?.[courseId]?.find((u) => u.id === unitId || u.elements.some((e) => e.id === elementId));
   const meta = unit?.elements.find((e) => e.id === elementId);
-  const ref = `${courseId}-${elementId}`;
-  if (feed().some((e) => e.ref === ref && !e.read)) send({ type: "markRead", refs: [ref] });
+  const ref = elementRef(courseId, elementId);
+  const { details } = cache;
+  markTargetRead(ref, "content");
 
   const title = h("h1", { class: "d-title" }, meta?.title || "Contenido");
-  const chips = h("div", { class: "chips" }, chip(c?.title || "Curso", "course", { "--c": color(courseId) }));
+  const chips = h("div", { class: "chips" }, chip(c?.title || "Curso", "course", { "--c": courseLook(courseId).color }));
   if (meta?.publishedAt) chips.append(chip(`Publicado ${ago(meta.publishedAt)}`));
   const content = h("div", {}, h("section", { class: "card" }, skeleton()));
   const target = { courseId, unitId: unit?.id || 0 };
@@ -981,7 +998,7 @@ function openElement(courseId, elementId, unitId) {
     content.replaceChildren(h("section", { class: "card" }, skeleton()));
     try {
       const client = await api();
-      const el = await cached(`el:${ref}`, () => client.element(courseId, elementId));
+      const el = await cached(details, `el:${ref}`, () => client.element(courseId, elementId));
       if (el.title) title.textContent = el.title;
       const cards = [];
       const rich = renderRich(el.description);
@@ -1018,9 +1035,7 @@ function openElement(courseId, elementId, unitId) {
 function settingsView() {
   const body = h("div", { class: "settings" });
   const save = async (patch) => {
-    settings = { ...settings, ...patch, notify: { ...settings.notify, ...(patch.notify || {}) } };
-    await chrome.storage.local.set({ settings });
-    send({ type: "settingsChanged" });
+    settings = await saveSettings(patch);
     applyTheme();
     draw();
   };
@@ -1103,7 +1118,7 @@ function settingsView() {
           h(
             "select",
             { onchange: (e) => save({ syncMinutes: Number(e.target.value) }) },
-            [10, 15, 30, 60].map((m) => h("option", { value: m, selected: settings.syncMinutes === m || null }, m === 60 ? "1 hora" : `${m} min`)),
+            SYNC_OPTIONS.map((m) => h("option", { value: m, selected: settings.syncMinutes === m || null }, m === 60 ? "1 hora" : `${m} min`)),
           ),
         ),
         h(
@@ -1202,16 +1217,19 @@ function tickClocks() {
 // ---------- Arranque ----------
 
 async function load() {
-  S = await chrome.storage.local.get(KEYS);
-  settings = await getSettings();
+  const next = await chrome.storage.local.get(KEYS);
+  if (!!S.session !== !!next.session || S.session?.account !== next.session?.account) {
+    cache = detailCache();
+    stack = [];
+  }
+  S = next;
+  settings = withDefaults(S.settings);
 }
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== "local") return;
-  const hadSession = !!S.session;
   await load();
   if (!S.session) stack = [];
-  if (hadSession !== !!S.session) cache.clear();
   const top = stack[stack.length - 1];
   // Las vistas de detalle no se reconstruyen, para no perder lo cargado.
   if (top?.redraw && (changes.data || changes.feed)) top.redraw();

@@ -1,10 +1,15 @@
 // Cliente mínimo de la API de Eminus. Contratos tomados de Eminus_iOS/docs/api.md.
+import { EMINUS_ORIGIN } from "./links.js";
+import { activityRef } from "./model.js";
 import { courseTitle, epoch, flag, identifier, isRow, num, parseDate, pick, readToken, rows, str, titleCase } from "./util.js";
 
-export const NEW_API = "https://eminus.uv.mx/eminusapi8/api";
-export const LEGACY_API = "https://eminus.uv.mx/eminusapi/api";
-export const MEDIA_BASE = "https://eminus.uv.mx/eminusapi";
-export const WEB = "https://eminus.uv.mx/eminus4/";
+const NEW_API = `${EMINUS_ORIGIN}/eminusapi8/api`;
+const MEDIA_BASE = `${EMINUS_ORIGIN}/eminusapi`;
+const LEGACY_API = `${MEDIA_BASE}/api`;
+// Eminus manda este color a casi todos los cursos: no distingue a ninguno.
+const DEFAULT_COURSE_COLOR = "#1697a6";
+// Módulos de Eminus al entrar a un curso.
+const MODULE = { activity: 5, content: 1 };
 const APP_KEY = "ow7dxys8glfor9tnc2ansdfo1etkgjcv";
 
 const MESSAGES = {
@@ -27,7 +32,7 @@ export class EminusError extends Error {
 }
 
 // Mismo sobre que el formulario oficial (CryptoJS): base64(sal ‖ iv ‖ AES-256-CBC), llave PBKDF2-SHA1 ×100.
-export async function sealPassword(password) {
+async function sealPassword(password) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(16));
   const enc = new TextEncoder();
@@ -81,7 +86,7 @@ export class Eminus {
     this.token = token;
   }
 
-  async request(url, { method = "GET", body, raw = false } = {}) {
+  async fetch(url, { method = "GET", body } = {}) {
     if (!this.token) throw new EminusError("signedOut");
     let res;
     try {
@@ -98,9 +103,13 @@ export class Eminus {
     } catch {
       throw new EminusError("network");
     }
-    if (raw) return res;
-    if (res.status === 204) return [];
     if (res.status === 401) throw new EminusError("signedOut", 401);
+    return res;
+  }
+
+  async request(url, options) {
+    const res = await this.fetch(url, options);
+    if (res.status === 204) return [];
     if (res.status === 403) throw new EminusError("forbidden", 403);
     const text = (await res.text()).replace(/^﻿+/, "");
     let json = null;
@@ -144,14 +153,14 @@ export class Eminus {
       if (!id || flag(raw.archivado) || seen.has(id)) continue;
       seen.add(id);
       const end = epoch(raw.fechaTerminoEpoch);
-      const color = str(raw.codigoHexa);
+      const color = str(raw.codigoHexa).toLowerCase();
       list.push({
         id,
         title: courseTitle(str(raw.nombre, `Curso ${id}`)),
         current: end == null || end >= Date.now() - 86_400_000,
         endsAt: end,
         favorite: flag(raw.esFavorito),
-        color: /^#[0-9A-Fa-f]{6}$/.test(color) ? color : undefined,
+        color: /^#[0-9a-f]{6}$/.test(color) && color !== DEFAULT_COURSE_COLOR ? color : undefined,
       });
     }
     return list.sort((a, b) => {
@@ -168,7 +177,7 @@ export class Eminus {
       const id = identifier(raw.idActividad);
       if (!id || seen.has(id)) continue;
       seen.add(id);
-      if (raw.visible != null && ["0", "false"].includes(str(raw.visible).toLowerCase())) continue;
+      if (hidden(raw)) continue;
       const state = num(raw.idEstado) ?? num(raw.estadoEntrega);
       const deliveredAt = epoch(raw.fechaEntregaEpoch);
       let submitted;
@@ -181,7 +190,7 @@ export class Eminus {
       const reviewedAt = epoch(raw.fechaRevisionEpoch);
       const grade = num(raw.calificacion);
       list.push({
-        key: `${courseId}-${id}`,
+        key: activityRef(courseId, id),
         courseId,
         id,
         title: str(raw.titulo, `Actividad ${id}`),
@@ -308,10 +317,10 @@ export class Eminus {
   // Lo mismo que hace la web al entrar a un curso, para que el enlace directo abra el curso correcto.
   // Mismos pasos y en el mismo orden que Tareas-Eminus. Cada paso tiene límite de tiempo
   // para que abrir Eminus nunca se quede esperando.
-  async enterCourse(courseId, moduleId = 5) {
+  async enterCourse(courseId, kind) {
     const id = Number(courseId);
     const steps = [
-      () => this.request(`${LEGACY_API}/global/accesoModulo`, { method: "PUT", body: { idModulo: moduleId, idCurso: id } }),
+      () => this.request(`${LEGACY_API}/global/accesoModulo`, { method: "PUT", body: { idModulo: MODULE[kind] ?? MODULE.activity, idCurso: id } }),
       () => this.request(`${LEGACY_API}/Bitacora/BTCursos`, { method: "POST", body: { idCurso: id, idModulo: 0 } }),
       () => this.request(`${LEGACY_API}/Cursos/obtieneCurso/${id}`),
       () => this.request(`${LEGACY_API}/Global/getModulosResumen/${id}/0/0`),
@@ -322,8 +331,7 @@ export class Eminus {
   }
 
   async download(url) {
-    const res = await this.request(url, { raw: true });
-    if (res.status === 401) throw new EminusError("signedOut", 401);
+    const res = await this.fetch(url);
     if (!res.ok) throw new EminusError("http", res.status);
     if ((res.headers.get("content-type") || "").includes("text/html")) throw new EminusError("invalid");
     return res.blob();
@@ -331,10 +339,14 @@ export class Eminus {
 }
 
 // Visible y con la fecha de publicación ya cumplida: lo que el docente aún no libera no se muestra.
-export function published(row, now = Date.now()) {
-  if (row.visible != null && ["0", "false"].includes(str(row.visible).toLowerCase())) return false;
+function published(row) {
+  if (hidden(row)) return false;
   const from = publishedAt(row);
-  return from == null || from <= now;
+  return from == null || from <= Date.now();
+}
+
+function hidden(row) {
+  return row.visible != null && ["0", "false"].includes(str(row.visible).toLowerCase());
 }
 
 function publishedAt(row) {
@@ -347,7 +359,7 @@ function detailRow(json) {
   return Array.isArray(content) && isRow(content[0]) ? content[0] : null;
 }
 
-export function mediaURL(raw) {
+function mediaURL(raw) {
   let path = str(raw).replace(/\\/g, "/");
   if (!path || path.includes("..") || !/^[A-Za-z0-9/_.-]+$/.test(path)) return undefined;
   if (/usuario_generico\.svg$/i.test(path)) return undefined;
@@ -365,7 +377,7 @@ const FILE_KEYS = [
   "archivos",
 ];
 
-export function files(row, course, activity, legacyDelivery = false) {
+function files(row, course, activity, legacyDelivery = false) {
   const out = [];
   const seen = new Set();
   const add = (file) => {
@@ -417,13 +429,4 @@ export function files(row, course, activity, legacyDelivery = false) {
     }
   }
   return out;
-}
-
-// bridge.js lee estos parámetros, termina la navegación dentro de Eminus y los quita de la barra.
-export function activityWebURL(courseId, activityId) {
-  return `${WEB}page/course/list?emx=activity&c=${encodeURIComponent(courseId)}&a=${encodeURIComponent(activityId)}`;
-}
-
-export function contentWebURL(courseId, unitId) {
-  return `${WEB}page/course/list?emx=content&c=${encodeURIComponent(courseId)}&u=${encodeURIComponent(unitId || 0)}`;
 }

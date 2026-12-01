@@ -51,6 +51,7 @@ El panel flotante de Eminus cambia de tamaño arrastrando la esquina superior iz
 | `src/content/detail.js` | Botón «Volver a Eminus» en `actividad-detalle` |
 | `src/lib/api.js` | Cliente de la API (`eminusapi` y `eminusapi8`), cifrado del acceso igual que el formulario oficial y lectura de archivos |
 | `src/lib/vault.js` | Credenciales de «Mantener sesión», cifradas con AES-GCM y una llave no exportable guardada en IndexedDB |
+| `src/lib/model.js`, `format.js`, `settings.js`, `links.js` | Reglas compartidas por el service worker, la interfaz y los content scripts: pendientes y novedades, textos de tiempo, ajustes y direcciones entre Eminus y la extensión. Los content scripts los importan como módulos, por eso están en `web_accessible_resources` |
 | `src/ui/` | Interfaz compartida por el popup, el panel lateral y la pestaña completa |
 
 Del contenido solo se muestra lo visible y con la fecha de publicación ya cumplida, igual que en la app de escritorio. Así, lo que el docente programa para después se anuncia cuando de verdad se publica.

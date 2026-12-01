@@ -1,6 +1,6 @@
 const MIN = 60_000;
 const HOUR = 60 * MIN;
-const DAY = 24 * HOUR;
+export const DAY = 24 * HOUR;
 
 export function startOfDay(t) {
   const d = new Date(t);
@@ -24,6 +24,15 @@ export function countdown(deadline, now = Date.now()) {
     return h ? `${d} d ${h} h` : `${d} d`;
   }
   return `${Math.round(left / DAY)} días`;
+}
+
+// Tiempo redondeado para los avisos del sistema: «50 min», «3 h», «2 días».
+export function roughly(ms) {
+  const min = Math.max(1, Math.round(ms / MIN));
+  if (min < 60) return `${min} min`;
+  const h = Math.round(min / 60);
+  if (h < 48) return `${h} h`;
+  return `${Math.round(h / 24)} días`;
 }
 
 // Reloj largo para la siguiente entrega.
@@ -75,9 +84,9 @@ export function dueLabel(t, now = Date.now()) {
   return `${shortDate(t)}, ${time}`;
 }
 
-export function longDate(t, lower = false) {
+export function longDate(t) {
   const text = longFmt.format(t);
-  return lower ? text : text.charAt(0).toUpperCase() + text.slice(1);
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function dueGroup(deadline, now = Date.now()) {

@@ -1,11 +1,19 @@
 // Botón flotante en Eminus: una píldora con el tiempo que falta para la siguiente entrega.
 // Al pulsarla abre la interfaz de la extensión en un panel flotante (iframe de la extensión).
-(() => {
+// Es un content script clásico: las reglas compartidas se importan como módulos de la extensión.
+(async () => {
   if (window.top !== window || document.getElementById("emx-float")) return;
+  const lib = (path) => import(chrome.runtime.getURL(`src/lib/${path}`));
+  const [{ countdown, DAY }, { countLabel, unread, upcoming }, { withDefaults }, { appURL }] = await Promise.all([
+    lib("format.js"),
+    lib("model.js"),
+    lib("settings.js"),
+    lib("links.js"),
+  ]);
 
-  const PANEL_URL = chrome.runtime.getURL("src/ui/app.html?embed=1");
+  const PANEL_URL = appURL({ embed: "1" });
   const FONT_URL = chrome.runtime.getURL("src/ui/fonts/GoogleSansFlex.woff2");
-  const DAY = 86_400_000;
+  const KEYS = ["session", "data", "feed", "settings"];
   const DEFAULT_SIZE = { w: 392, h: 596 };
   const MIN = { w: 340, h: 420 };
 
@@ -98,28 +106,17 @@
   const txt = root.querySelector(".txt");
   let frame = null;
   let state = {};
-
-  function countdown(left) {
-    if (left <= 0) return "Vencida";
-    const min = Math.floor(left / 60000);
-    if (min < 60) return `${Math.max(1, min)} min`;
-    const h = Math.floor(min / 60);
-    if (left < DAY) return min % 60 ? `${h} h ${min % 60} min` : `${h} h`;
-    const d = Math.floor(left / DAY);
-    const hh = Math.floor((left % DAY) / 3_600_000);
-    return d < 7 && hh ? `${d} d ${hh} h` : `${d} d`;
-  }
+  const shown = () => !!state.session && withDefaults(state.settings).floating;
 
   function paint() {
     const now = Date.now();
-    const acts = state.data?.activities || [];
-    const next = acts.filter((a) => !a.submitted && a.deadline > now).sort((a, b) => a.deadline - b.deadline)[0];
-    const unread = (state.feed || []).filter((e) => !e.read).length;
+    const [next] = upcoming(state.data?.activities, now);
+    const count = unread(state.feed).length;
     pill.querySelector(".count")?.remove();
-    if (unread) {
+    if (count) {
       const c = document.createElement("span");
       c.className = "count";
-      c.textContent = unread > 99 ? "99+" : String(unread);
+      c.textContent = countLabel(count);
       pill.append(c);
     }
     if (next) {
@@ -127,13 +124,13 @@
       txt.hidden = false;
       txt.replaceChildren();
       const big = document.createElement("span");
-      big.textContent = countdown(left);
+      big.textContent = countdown(next.deadline, now);
       const small = document.createElement("small");
       small.textContent = "siguiente entrega";
       txt.append(big, small);
       pill.classList.remove("only");
       pill.classList.toggle("urgent", left < DAY);
-      pill.setAttribute("aria-label", `Siguiente entrega en ${countdown(left)}. Abrir Eminus Avisos`);
+      pill.setAttribute("aria-label", `Siguiente entrega en ${big.textContent}. Abrir Eminus Avisos`);
     } else {
       txt.hidden = true;
       pill.classList.add("only");
@@ -219,13 +216,12 @@
 
   async function load() {
     try {
-      state = await chrome.storage.local.get(["session", "data", "feed", "settings"]);
+      state = await chrome.storage.local.get(KEYS);
     } catch {
       return; // la extensión se recargó
     }
-    const visible = !!state.session && state.settings?.floating !== false;
-    if (visible && !host.isConnected) (document.body || document.documentElement).append(host);
-    if (!visible && host.isConnected) {
+    if (shown() && !host.isConnected) (document.body || document.documentElement).append(host);
+    if (!shown() && host.isConnected) {
       close();
       host.remove();
     }
@@ -233,11 +229,11 @@
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && (changes.session || changes.data || changes.feed || changes.settings)) load();
+    if (area === "local" && KEYS.some((key) => key in changes)) load();
   });
   // Eminus es una SPA: si su código reemplaza el body, se vuelve a colocar el botón.
   new MutationObserver(() => {
-    if (state.session && state.settings?.floating !== false && !host.isConnected) document.body?.append(host);
+    if (shown() && !host.isConnected) document.body?.append(host);
   }).observe(document.documentElement, { childList: true });
   setInterval(paint, 30_000);
   load();

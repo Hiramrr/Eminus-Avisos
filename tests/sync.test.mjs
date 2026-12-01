@@ -5,13 +5,17 @@ import path from "node:path";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const store = {}; const listeners = {}; const notes = []; let badge = "";
 const ev = (name) => ({ addListener: (f) => (listeners[name] = f) });
+const changed = (keys) => listeners.changed?.(Object.fromEntries(keys.map((k) => [k, {}])), "local");
 globalThis.chrome = {
   runtime: { getURL: (p) => "chrome-extension://x/" + p, onMessage: ev("msg"), onInstalled: ev("inst"), onStartup: ev("start") },
-  storage: { local: {
-    get: async (k) => { const o = {}; (Array.isArray(k) ? k : [k]).forEach((x) => x in store && (o[x] = structuredClone(store[x]))); return o; },
-    set: async (o) => Object.assign(store, structuredClone(o)),
-    remove: async (k) => (Array.isArray(k) ? k : [k]).forEach((x) => delete store[x]),
-  } },
+  storage: {
+    local: {
+      get: async (k) => { const o = {}; (Array.isArray(k) ? k : [k]).forEach((x) => x in store && (o[x] = structuredClone(store[x]))); return o; },
+      set: async (o) => { Object.assign(store, structuredClone(o)); changed(Object.keys(o)); },
+      remove: async (k) => { const keys = Array.isArray(k) ? k : [k]; keys.forEach((x) => delete store[x]); changed(keys); },
+    },
+    onChanged: ev("changed"),
+  },
   alarms: { get: async () => null, create: async () => {}, onAlarm: ev("alarm") },
   notifications: { create: async (id, o) => notes.push({ id, ...o }), onClicked: ev("click"), clear() {} },
   action: { setBadgeText: async ({ text }) => (badge = text), setBadgeBackgroundColor: async () => {} },
@@ -68,5 +72,6 @@ assert.equal(notes.length, 0, "el mismo umbral no se repite");
 
 assert.equal(badge, "5");
 await call({ type: "markRead" });
+await new Promise((r) => setTimeout(r, 50));
 assert.equal(badge, "1", "sin novedades, el ícono cuenta lo que vence en 24 h");
 console.log("ok: sincronización, novedades, recordatorios e ícono");

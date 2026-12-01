@@ -17,11 +17,24 @@ export const REMINDER_OPTIONS = [
   { minutes: 15, label: "15 minutos antes" },
 ];
 
+export const SYNC_OPTIONS = [10, 15, 30, 60];
+
+function merge(base, patch = {}) {
+  return { ...base, ...patch, notify: { ...base.notify, ...(patch.notify || {}) } };
+}
+
+export function withDefaults(stored) {
+  return merge(DEFAULT_SETTINGS, stored || {});
+}
+
 export async function getSettings() {
   const { settings } = await chrome.storage.local.get("settings");
-  return {
-    ...DEFAULT_SETTINGS,
-    ...(settings || {}),
-    notify: { ...DEFAULT_SETTINGS.notify, ...(settings?.notify || {}) },
-  };
+  return withDefaults(settings);
+}
+
+// El service worker reacciona al cambio en `settings` (alarmas e ícono).
+export async function saveSettings(patch) {
+  const next = merge(await getSettings(), patch);
+  await chrome.storage.local.set({ settings: next });
+  return next;
 }

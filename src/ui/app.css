@@ -148,7 +148,6 @@ svg {
   flex: none;
 }
 
-.num,
 .big,
 .value {
   font-variant-numeric: tabular-nums;
@@ -527,6 +526,8 @@ button.hero:active {
 }
 
 .tile svg {
+  width: 24px;
+  height: 24px;
   transition: transform 0.45s var(--spring);
 }
 
@@ -753,11 +754,6 @@ button.hero:active {
   background: color-mix(in srgb, var(--lavender) 42%, var(--surface-2));
 }
 
-.badge.type {
-  font: 650 10.5px/1 var(--mono);
-  text-transform: uppercase;
-}
-
 .row-main {
   flex: 1;
   display: flex;
@@ -806,7 +802,6 @@ button.hero:active {
 }
 
 .value.is-low,
-.value.is-none,
 .value.dim {
   color: var(--ink-3);
   font-weight: 500;
@@ -849,14 +844,6 @@ button.hero:active {
 .row.read .row-title {
   font-weight: 450;
   color: var(--ink-2);
-}
-
-.k-grade {
-  color: var(--green);
-}
-
-.hot {
-  color: var(--red);
 }
 
 .foot-note {
@@ -1643,11 +1630,6 @@ button.hero:active {
   }
 }
 
-.tile svg {
-  width: 24px;
-  height: 24px;
-}
-
 /* ---------- Contenido por materia ---------- */
 
 .subjects {
@@ -1761,11 +1743,6 @@ button.hero:active {
   width: 40px;
   height: 40px;
   border-radius: 14px;
-}
-
-.els .value {
-  margin-top: 0;
-  align-self: center;
 }
 
 .files-btn {

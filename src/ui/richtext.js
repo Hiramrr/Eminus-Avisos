@@ -1,3 +1,5 @@
+import { EMINUS_ORIGIN } from "../lib/links.js";
+
 // El HTML de Eminus se reconstruye con una lista de etiquetas permitidas. DOMParser crea un
 // documento inerte; solo se copian texto, etiquetas seguras y enlaces http(s)/mailto.
 const ALLOWED = new Set([
@@ -6,10 +8,10 @@ const ALLOWED = new Set([
 ]);
 const DROP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "HEAD", "SVG", "OBJECT", "EMBED", "FORM", "INPUT", "BUTTON", "SELECT", "TEXTAREA", "LINK", "META"]);
 
-export function safeLink(raw) {
+function safeLink(raw) {
   if (!raw) return undefined;
   try {
-    const url = new URL(String(raw).trim(), "https://eminus.uv.mx/");
+    const url = new URL(String(raw).trim(), EMINUS_ORIGIN);
     return ["https:", "http:", "mailto:"].includes(url.protocol) ? url.href : undefined;
   } catch {
     return undefined;
@@ -21,7 +23,6 @@ function external(href, text) {
   a.href = href;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
-  a.className = "embed-link";
   a.textContent = text;
   return a;
 }
