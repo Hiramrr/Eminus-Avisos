@@ -91,7 +91,8 @@ function elementRow(courseId, unitId, el, fresh, openElement, { publishedPrefix 
     title: el.title,
     sub: elementSubtitle(el, publishedPrefix),
     tag: fresh.has(elementRef(courseId, el.id)) ? "Nuevo" : null,
-    onclick: () => openElement(courseId, el.id, unitId),
+    navKey: `element:${elementRef(courseId, el.id)}`,
+    onclick: (e) => openElement(courseId, el.id, unitId, e.currentTarget),
     value,
   });
 }

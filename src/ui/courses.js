@@ -7,6 +7,7 @@ import { courseContent } from "./content.js";
 import { courseBadge } from "./course-badge.js";
 import { activities, course, courses, currentCourses, feed, snapshot, unreadRefs } from "./data.js";
 import { h, icon } from "./dom.js";
+import { moveView } from "./view-motion.js";
 
 export function renderCourses({ search, openCourse }) {
   const { query } = search;
@@ -32,7 +33,8 @@ export function renderCourses({ search, openCourse }) {
           sub,
           tag: fresh ? plural(fresh, "nuevo", "nuevos") : null,
           value: icon("chev", "chev"),
-          onclick: () => openCourse(c.id),
+          navKey: `course:${c.id}`,
+          onclick: (e) => openCourse(c.id, undefined, e.currentTarget),
         });
       }),
     ),
@@ -45,16 +47,26 @@ export function renderCourses({ search, openCourse }) {
 export function courseView(courseId, section, { goBack, openActivity, openElement }) {
   const c = course(courseId);
   let current = section;
-  const seg = h("div", { class: "seg", style: { "margin-top": "14px", width: "fit-content" } });
-  const pane = h("div", {});
+  const pane = h("div", { class: "tab-content" });
+  const select = (next) => {
+    const direction = next === "content" ? "tab-next" : "tab-back";
+    moveView(next === current ? null : direction, pane, () => {
+      current = next;
+      draw();
+      return pane;
+    });
+  };
+  const activitiesTab = h("button", { onclick: () => select("activities") });
+  const contentTab = h("button", { onclick: () => select("content") });
+  const seg = h("div", { class: "seg", style: { "margin-top": "14px", width: "fit-content" } }, activitiesTab, contentTab);
   const draw = () => {
     const units = snapshot.data?.content?.[courseId];
     const count = units ? units.reduce((n, u) => n + u.elements.length, 0) : 0;
     const acts = activities().filter((a) => a.courseId === courseId).length;
-    seg.replaceChildren(
-      h("button", { "aria-pressed": String(current === "activities"), onclick: () => ((current = "activities"), draw()) }, `Actividades${acts ? ` · ${acts}` : ""}`),
-      h("button", { "aria-pressed": String(current === "content"), onclick: () => ((current = "content"), draw()) }, `Contenido${count ? ` · ${count}` : ""}`),
-    );
+    activitiesTab.setAttribute("aria-pressed", String(current === "activities"));
+    contentTab.setAttribute("aria-pressed", String(current === "content"));
+    activitiesTab.textContent = `Actividades${acts ? ` · ${acts}` : ""}`;
+    contentTab.textContent = `Contenido${count ? ` · ${count}` : ""}`;
     pane.replaceChildren(...(current === "activities" ? courseActivities(courseId, openActivity) : courseContent(courseId, openElement)));
     tickClocks(pane);
   };

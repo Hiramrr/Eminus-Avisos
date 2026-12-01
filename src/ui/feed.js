@@ -56,12 +56,13 @@ function feedRow(e, openActivity, openElement) {
     value,
     cls: e.read ? "read" : "unread",
     label: `${e.read ? "" : "Sin leer: "}${label}: ${e.title}`,
-    onclick: () => {
-      if (e.kind === "content") openElement(e.courseId, e.elementId, e.unitId);
+    navKey: `feed:${e.id}`,
+    onclick: ({ currentTarget }) => {
+      if (e.kind === "content") openElement(e.courseId, e.elementId, e.unitId, currentTarget);
       else {
         if (!e.read && !eventTarget(e)) send({ type: "markRead", ids: [e.id] });
         if (e.kind === "inbox") openWeb();
-        else openActivity(e.courseId, e.activityId);
+        else openActivity(e.courseId, e.activityId, currentTarget);
       }
     },
   });

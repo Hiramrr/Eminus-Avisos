@@ -1,10 +1,11 @@
 import { EMINUS_ORIGIN } from "../lib/links.js";
+import { addRipples, setMotionTokens } from "../lib/motion.js";
 import { activityView, renderAgenda } from "./agenda.js";
 import { tickClocks } from "./clocks.js";
 import { elementView, renderContent } from "./content.js";
 import { installShapes } from "./course-badge.js";
 import { courseView, renderCourses } from "./courses.js";
-import { footBar, header, hero, tiles } from "./dashboard.js";
+import { dashboardPanelId, footBar, header, hero, tiles } from "./dashboard.js";
 import { replaceSnapshot, snapshot } from "./data.js";
 import { h, toast } from "./dom.js";
 import { renderFeed } from "./feed.js";
@@ -12,16 +13,18 @@ import { renderLogin } from "./login.js";
 import { mode, params, send } from "./runtime.js";
 import { createSearch } from "./search.js";
 import { applyTheme, settingsView } from "./settings.js";
+import { moveView } from "./view-motion.js";
 
 document.body.classList.add(mode === "popup" ? "popup" : mode === "tab" ? "wide" : mode);
 installShapes();
 
 const root = document.getElementById("app");
+setMotionTokens(document.documentElement);
+addRipples(root, "button:is(.hero, .tile, .row, .ibtn, .btn), .seg button, :is(.unit, .subject, .unit-in) > summary");
 const keys = ["session", "data", "feed", "status", "syncing", "settings"];
 const search = createSearch(render);
 const updateClocks = () => tickClocks(root);
 let tab = "agenda";
-let animateNext = true;
 let stack = [];
 let windowId = null;
 
@@ -45,13 +48,7 @@ function render() {
     return;
   }
 
-  const view = h("main", { class: `view ${animateNext ? "enter" : ""}` }, header({ refresh, openPanel, openSettings, closeEmbed }), h("div", { class: "top-grid" }, hero(openActivity), tiles(tab, selectTab)));
-  animateNext = false;
-  if (!snapshot.data) view.append(h("div", { class: "skel block" }), h("div", { class: "skel block" }), h("div", { class: "skel block" }));
-  else if (tab === "agenda") view.append(...renderAgenda({ search, openActivity, render }));
-  else if (tab === "feed") view.append(...renderFeed({ openActivity, openElement }));
-  else if (tab === "content") view.append(...renderContent({ search, openElement }));
-  else view.append(...renderCourses({ search, openCourse }));
+  const view = h("main", { class: "view" }, header({ refresh, openPanel, openSettings, closeEmbed }), h("div", { class: "top-grid" }, hero(openActivity), tiles(tab, selectTab)), tabContent());
   root.append(view, footBar());
   view.scrollTop = scroll;
   if (focusId) {
@@ -62,45 +59,93 @@ function render() {
   updateClocks();
 }
 
-function selectTab(id) {
-  if (tab !== id) animateNext = true;
-  tab = id;
-  search.clear();
-  render();
+function tabContent() {
+  const body = h("div", { class: "tab-content", id: dashboardPanelId, role: "tabpanel", "aria-labelledby": `tab-${tab}` });
+  if (!snapshot.data) body.append(h("div", { class: "skel block" }), h("div", { class: "skel block" }), h("div", { class: "skel block" }));
+  else if (tab === "agenda") body.append(...renderAgenda({ search, openActivity, render }));
+  else if (tab === "feed") body.append(...renderFeed({ openActivity, openElement }));
+  else if (tab === "content") body.append(...renderContent({ search, openElement }));
+  else body.append(...renderCourses({ search, openCourse }));
+  return body;
 }
 
-function push(view) {
-  stack.push(view);
-  render();
-  root.querySelector(".view")?.scrollTo(0, 0);
+function selectTab(id) {
+  const pane = document.getElementById(dashboardPanelId);
+  const ids = [...root.querySelectorAll(".tile")].map((tile) => tile.id);
+  const direction = ids.indexOf(`tab-${id}`) > ids.indexOf(`tab-${tab}`) ? "tab-next" : "tab-back";
+  moveView(tab === id ? null : direction, pane, () => {
+    const current = document.getElementById(dashboardPanelId);
+    if (!current) return;
+    tab = id;
+    search.clear();
+    for (const tile of root.querySelectorAll(".tile")) tile.setAttribute("aria-selected", String(tile.id === `tab-${id}`));
+    const next = tabContent();
+    current.replaceWith(next);
+    document.getElementById(`tab-${id}`).focus({ preventScroll: true });
+    updateClocks();
+    return next;
+  });
+}
+
+function focusHeading(view) {
+  const heading = view?.querySelector("h1");
+  if (!heading) return;
+  heading.tabIndex = -1;
+  heading.focus({ preventScroll: true });
+}
+
+function push(buildView, opener) {
+  const parent = stack.at(-1);
+  const account = snapshot.session?.account;
+  moveView("open", opener, () => {
+    if (!snapshot.session || snapshot.session.account !== account || stack.at(-1) !== parent) return;
+    const scroll = root.querySelector(".view")?.scrollTop || 0;
+    const view = buildView();
+    stack.push({ ...view, returnKey: opener?.dataset.navKey, scroll });
+    render();
+    focusHeading(view.el);
+    return view.el;
+  });
 }
 
 function pop() {
-  stack.pop();
-  if (!stack.length) animateNext = true;
-  render();
+  const detail = stack.at(-1);
+  if (!detail) return;
+  moveView("back", detail.returnKey && detail.el, () => {
+    if (stack.at(-1) !== detail) return;
+    stack.pop();
+    render();
+    const view = root.querySelector(".view");
+    if (!view) return;
+    view.scrollTop = detail.scroll;
+    const key = detail.returnKey;
+    const target = key && view.querySelector(`[data-nav-key="${CSS.escape(key)}"]`);
+    if (target) target.focus({ preventScroll: true });
+    else focusHeading(view);
+    return target;
+  });
 }
 
-function openActivity(courseId, activityId) {
-  push(activityView(courseId, activityId, pop));
+function openActivity(courseId, activityId, opener) {
+  push(() => activityView(courseId, activityId, pop), opener);
 }
 
-function openElement(courseId, elementId, unitId) {
-  push(elementView(courseId, elementId, unitId, pop));
+function openElement(courseId, elementId, unitId, opener) {
+  push(() => elementView(courseId, elementId, unitId, pop), opener);
 }
 
-function openCourse(courseId, section = "activities") {
-  push(courseView(courseId, section, { goBack: pop, openActivity, openElement }));
+function openCourse(courseId, section = "activities", opener) {
+  push(() => courseView(courseId, section, { goBack: pop, openActivity, openElement }), opener);
 }
 
-function openSettings() {
-  push(settingsView({
+function openSettings(opener) {
+  push(() => settingsView({
     goBack: pop,
     logout: async () => {
       stack = [];
       await send({ type: "logout" });
     },
-  }));
+  }), opener);
 }
 
 async function refresh() {

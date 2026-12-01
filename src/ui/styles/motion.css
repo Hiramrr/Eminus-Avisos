@@ -1,31 +1,118 @@
-/* ---------- Entrada con rebote ---------- */
+/* Solo el contenido de la pestaña cambia de lugar. */
+:root[data-view-motion^="tab"] {
+  view-transition-name: none;
+  --tab-distance: 24px;
+}
 
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(14px) scale(0.97);
+:root[data-view-motion="tab-back"] {
+  --tab-distance: -24px;
+}
+
+.tab-content {
+  display: flow-root;
+}
+
+::view-transition {
+  pointer-events: none;
+}
+
+::view-transition-group(tab-content) {
+  animation: none;
+}
+
+::view-transition-image-pair(tab-content) {
+  max-height: var(--tab-visible-height);
+  overflow: clip;
+}
+
+::view-transition-old(tab-content),
+::view-transition-new(tab-content) {
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(tab-content) {
+  animation: fade-out var(--motion-effect-fast) both, tab-out var(--motion-spatial) both;
+}
+
+::view-transition-new(tab-content) {
+  animation: fade-in var(--motion-effect) 55ms both, tab-in var(--motion-spatial) both;
+}
+
+@keyframes tab-out {
+  to { translate: calc(-1 * var(--tab-distance)) 0; }
+}
+
+@keyframes tab-in {
+  from { translate: var(--tab-distance) 0; }
+}
+
+/* Chrome interpola posición y tamaño entre la tarjeta y la vista de detalle. */
+::view-transition-group(detail-surface) {
+  animation-duration: var(--motion-spatial-time);
+  animation-timing-function: var(--motion-spatial-ease);
+}
+
+::view-transition-image-pair(detail-surface) {
+  overflow: clip;
+  background: var(--bg);
+  animation: detail-rounding var(--motion-spatial) both;
+}
+
+:root[data-view-motion="back"]::view-transition-image-pair(detail-surface) {
+  animation-direction: reverse;
+}
+
+::view-transition-old(detail-surface),
+::view-transition-new(detail-surface) {
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(detail-surface) {
+  animation: fade-out var(--motion-effect-fast) both;
+}
+
+::view-transition-new(detail-surface) {
+  animation: fade-in var(--motion-effect) 55ms both;
+}
+
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 185ms;
+}
+
+@keyframes detail-rounding {
+  from { border-radius: 24px; }
+  to { border-radius: 0; }
+}
+
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+
+@keyframes fade-out {
+  to { opacity: 0; }
+}
+
+.ibtn,
+.btn,
+.seg button,
+:is(.subject, .unit, .unit-in) > summary {
+  position: relative;
+}
+
+.seg button {
+  transition: background var(--motion-effect-fast), color var(--motion-effect-fast);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after,
+  ::view-transition-group(*), ::view-transition-image-pair(*),
+  ::view-transition-old(*), ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+  }
+
+  .motion-ripple {
+    display: none;
   }
 }
-
-.enter .hero,
-.enter .tile,
-.enter .list > *,
-.enter .subjects > *,
-.enter .card,
-.enter .chips,
-.enter .d-title,
-.enter .empty {
-  animation: rise 0.55s var(--spring-soft) both;
-}
-
-.enter .tile:nth-child(2) { animation-delay: 30ms; }
-.enter .tile:nth-child(3) { animation-delay: 60ms; }
-.enter .tile:nth-child(4) { animation-delay: 90ms; }
-.enter .list > :nth-child(1), .enter .subjects > :nth-child(1) { animation-delay: 80ms; }
-.enter .list > :nth-child(2), .enter .subjects > :nth-child(2) { animation-delay: 115ms; }
-.enter .list > :nth-child(3), .enter .subjects > :nth-child(3) { animation-delay: 150ms; }
-.enter .list > :nth-child(4), .enter .subjects > :nth-child(4) { animation-delay: 185ms; }
-.enter .list > :nth-child(5), .enter .subjects > :nth-child(5) { animation-delay: 220ms; }
-.enter .list > :nth-child(n + 6), .enter .subjects > :nth-child(n + 6) { animation-delay: 250ms; }
-.enter .card:nth-of-type(2) { animation-delay: 60ms; }
-.enter .card:nth-of-type(3) { animation-delay: 110ms; }

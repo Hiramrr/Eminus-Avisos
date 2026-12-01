@@ -78,7 +78,15 @@ export function activityRow(a, fresh, openActivity) {
     value = h("span", { class: `value is-${urgency(a.deadline)}`, "data-deadline": a.deadline, "data-fmt": "value" }, countdown(a.deadline));
   } else value = h("span", { class: "value dim" }, "—");
 
-  return row({ badge: courseBadge(a.courseId), title: a.title, sub, value, tag: isNew ? "Nuevo" : null, onclick: () => openActivity(a.courseId, a.id) });
+  return row({
+    badge: courseBadge(a.courseId),
+    title: a.title,
+    sub,
+    value,
+    tag: isNew ? "Nuevo" : null,
+    navKey: `activity:${activityRef(a.courseId, a.id)}`,
+    onclick: (e) => openActivity(a.courseId, a.id, e.currentTarget),
+  });
 }
 
 export function activityView(courseId, activityId, goBack) {

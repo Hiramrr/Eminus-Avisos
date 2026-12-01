@@ -1,6 +1,8 @@
 # Eminus Avisos
 
-Extensión de Chrome (Manifest V3) con lo básico de Eminus (Universidad Veracruzana): pendientes con cuenta regresiva, avisos de lo nuevo y acceso rápido a actividades y contenido. Habla directo con la API de `eminus.uv.mx`, igual que las apps de iOS, Android y escritorio.
+Eminus Avisos es una extensión de Chrome para Eminus de la Universidad Veracruzana y la versión mejorada de [Tareas Eminus](https://github.com/Hiramrr/Tareas-Eminus).
+
+Conserva los recordatorios de entrega y añade una agenda con cuenta regresiva, avisos de actividades, contenido y calificaciones, y un panel flotante para abrir actividades y cursos dentro de Eminus. La extensión usa Manifest V3 y consulta la API de `eminus.uv.mx` directamente, igual que las apps de iOS, Android y escritorio.
 
 > **Proyecto no oficial.** No está afiliado ni respaldado por la Universidad Veracruzana.
 
@@ -63,10 +65,10 @@ Los contratos de la API están en `Eminus_iOS/docs/api.md`.
 ## Pruebas
 
 ```bash
-node tests/sync.test.mjs
+node --test tests/*.mjs
 ```
 
-La prueba simula `chrome` y `fetch` y comprueba la sincronización, la detección de novedades, la agrupación de avisos, los recordatorios y el número del ícono.
+Las pruebas simulan `chrome` y `fetch` para comprobar la sincronización, las novedades, los avisos, los recordatorios y el número del ícono. También comprueban el orden de navegación al interrumpir una transición.
 
 También se probó la extensión cargada en Chrome for Testing 158, con la red de `eminus.uv.mx` simulada por CDP. La prueba cubrió:
 - la toma de la sesión desde la web;

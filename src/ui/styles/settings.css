@@ -62,7 +62,7 @@
   border-radius: 14px;
   background: var(--surface-3);
   cursor: pointer;
-  transition: background 0.15s;
+  transition: background var(--motion-effect-fast);
 }
 
 .switch::after {
@@ -74,7 +74,8 @@
   height: 16px;
   border-radius: 50%;
   background: var(--ink-3);
-  transition: transform 0.18s, width 0.18s, height 0.18s, top 0.18s, left 0.18s, background 0.18s;
+  transition: transform var(--motion-fast), width var(--motion-fast), height var(--motion-fast),
+    top var(--motion-fast), left var(--motion-fast), background var(--motion-effect-fast);
 }
 
 .switch:checked {
@@ -115,13 +116,4 @@
 .picks button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    transition: none !important;
-  }
 }

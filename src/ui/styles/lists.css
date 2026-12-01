@@ -114,7 +114,7 @@
 }
 
 .row {
-  transition: background 0.15s, border-radius 0.4s var(--spring), transform 0.35s var(--spring);
+  transition: background var(--motion-effect-fast), border-radius var(--motion-fast), transform var(--motion-fast);
 }
 
 .row:hover {
@@ -144,6 +144,7 @@
   letter-spacing: 0.01em;
   background: var(--surface-2);
   color: var(--ink-2);
+  transition: transform var(--motion-fast), background var(--motion-effect-fast);
 }
 
 .row:hover .badge {

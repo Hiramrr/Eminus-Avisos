@@ -1,10 +1,12 @@
 import { ago, DAY, dueLabel, greeting, urgency } from "../lib/format.js";
-import { countLabel, unread, upcoming } from "../lib/model.js";
+import { activityRef, countLabel, unread, upcoming } from "../lib/model.js";
 import { bigCountdown, meter } from "./clocks.js";
 import { plural } from "./components.js";
 import { activities, course, feed, pending, snapshot } from "./data.js";
 import { h, icon } from "./dom.js";
 import { mode, openWeb } from "./runtime.js";
+
+export const dashboardPanelId = "dashboard-panel";
 
 export function header({ refresh, openPanel, openSettings, closeEmbed }) {
   const name = snapshot.data?.profile?.firstName?.split(" ")[0];
@@ -21,7 +23,7 @@ export function header({ refresh, openPanel, openSettings, closeEmbed }) {
     mode === "popup" && chrome.sidePanel
       ? h("button", { class: "ibtn", title: "Abrir en el panel lateral", "aria-label": "Abrir en el panel lateral", onclick: openPanel, svg: "panel" })
       : null,
-    h("button", { class: "ibtn", title: "Ajustes", "aria-label": "Ajustes", onclick: openSettings, svg: "gear" }),
+    h("button", { class: "ibtn", title: "Ajustes", "aria-label": "Ajustes", "data-nav-key": "settings", onclick: (e) => openSettings(e.currentTarget), svg: "gear" }),
     mode === "embed" ? h("button", { class: "ibtn", title: "Cerrar", "aria-label": "Cerrar", onclick: closeEmbed, svg: "close" }) : null,
   );
 }
@@ -49,7 +51,7 @@ export function hero(openActivity) {
   const foot = [week ? plural(week, "entrega esta semana", "entregas esta semana") : null, late ? plural(late, "vencida", "vencidas") : null].filter(Boolean).join(" · ");
   return h(
     "button",
-    { class: `hero is-${u}`, onclick: () => openActivity(next.courseId, next.id), "aria-label": `Siguiente entrega: ${next.title}` },
+    { class: `hero is-${u}`, onclick: (e) => openActivity(next.courseId, next.id, e.currentTarget), "aria-label": `Siguiente entrega: ${next.title}`, "data-nav-key": `hero:${activityRef(next.courseId, next.id)}` },
     h("div", { class: "hero-top" }, h("span", {}, "Siguiente entrega"), h("span", { class: "go", svg: "arrow" })),
     bigCountdown(next.deadline),
     h("div", { class: "hero-title", title: next.title }, next.title),
@@ -67,7 +69,9 @@ export function tiles(tab, onTab) {
       "button",
       {
         class: "tile",
+        id: `tab-${id}`,
         role: "tab",
+        "aria-controls": dashboardPanelId,
         "aria-selected": String(tab === id),
         onclick: () => onTab(id),
       },

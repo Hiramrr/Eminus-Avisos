@@ -56,7 +56,7 @@
 }
 
 .ibtn {
-  transition: border-radius 0.35s var(--spring), transform 0.35s var(--spring), background 0.15s;
+  transition: border-radius var(--motion-fast), transform var(--motion-fast), background var(--motion-effect-fast);
 }
 
 .ibtn:hover {

@@ -5,10 +5,10 @@ export function emptyState(iconName, title, text) {
   return h("div", { class: "empty" }, h("span", { class: "blob sh-0", svg: iconName }), h("h3", {}, title), text ? h("p", {}, text) : null);
 }
 
-export function row({ badge, title, sub, value, onclick, cls = "", tag, label }) {
+export function row({ badge, title, sub, value, onclick, cls = "", tag, label, navKey }) {
   return h(
     "button",
-    { class: `row ${cls}`, onclick, "aria-label": label || null },
+    { class: `row ${cls}`, onclick, "aria-label": label || null, "data-nav-key": navKey },
     badge,
     h("span", { class: "row-main" }, h("span", { class: "row-title", title }, tag ? h("span", { class: "tag" }, tag) : null, title), sub ? h("span", { class: "row-sub" }, sub) : null),
     value,
@@ -30,7 +30,7 @@ function detailBar(crumb, action, goBack) {
 }
 
 export function makeView(crumb, body, { dock, action, goBack }) {
-  return { el: h("main", { class: "view enter" }, h("div", { class: "narrow" }, detailBar(crumb, action, goBack), body)), dock };
+  return { el: h("main", { class: "view" }, h("div", { class: "narrow" }, detailBar(crumb, action, goBack), body)), dock };
 }
 
 export function skeleton() {

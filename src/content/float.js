@@ -2,22 +2,25 @@
 (async () => {
   if (window.top !== window || document.getElementById("emx-float")) return;
   const lib = (path) => import(chrome.runtime.getURL(`src/lib/${path}`));
-  const [{ countdown, urgency }, { countLabel, unread, upcoming }, { withDefaults }, { appURL }] = await Promise.all([
+  const [{ countdown, urgency }, { countLabel, unread, upcoming }, { withDefaults }, { appURL }, { addRipples, setMotionTokens }] = await Promise.all([
     lib("format.js"),
     lib("model.js"),
     lib("settings.js"),
     lib("links.js"),
+    lib("motion.js"),
   ]);
 
   const PANEL_URL = appURL({ embed: "1" });
   const FONT_URL = chrome.runtime.getURL("src/ui/fonts/GoogleSansFlex.woff2");
+  const ICON_URL = chrome.runtime.getURL("icons/icon128.png");
   const KEYS = ["session", "data", "feed", "settings"];
   const DEFAULT_SIZE = { w: 392, h: 596 };
   const MIN = { w: 340, h: 420 };
 
   const host = document.createElement("div");
   host.id = "emx-float";
-  host.style.cssText = "all:initial;position:fixed;z-index:2147483646;right:20px;bottom:20px;";
+  host.style.cssText = "all:initial;position:fixed;z-index:2147483646;right:20px;bottom:20px;pointer-events:none;";
+  setMotionTokens(host);
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
 <style>
@@ -27,15 +30,19 @@
   .wrap { display: flex; flex-direction: column; align-items: flex-end; gap: 12px; font-family: "EMX Sans", system-ui, sans-serif; }
   .panel {
     position: relative; width: 392px; height: 596px; max-width: calc(100vw - 40px); max-height: calc(100vh - 100px);
-    transform-origin: bottom right; transition: transform .45s cubic-bezier(.34, 1.56, .64, 1), opacity .2s ease;
+    transform-origin: bottom right; transition: transform var(--motion-spatial), opacity var(--motion-effect);
   }
+  .panel:not([hidden]) :is(.sheet, .edge, .grip) { pointer-events: auto; }
   .sheet {
     width: 100%; height: 100%; border-radius: 32px; overflow: hidden; background: #1b1420;
     box-shadow: 0 18px 50px rgba(20, 8, 30, .35), 0 2px 8px rgba(20, 8, 30, .2);
-    transition: border-radius .45s cubic-bezier(.34, 1.56, .64, 1);
+    transition: border-radius var(--motion-spatial);
   }
-  .panel[hidden] { display: block; visibility: hidden; opacity: 0; transform: scale(.6) translate(30px, 40px); pointer-events: none; }
-  .panel[hidden] .sheet { border-radius: 60px; }
+  .panel[hidden] {
+    display: block; visibility: hidden; opacity: 0; transform: translate(12px, 24px) scale(.83);
+    transition: transform var(--motion-effect), opacity var(--motion-effect-fast), visibility 0s 185ms;
+  }
+  .panel[hidden] .sheet { border-radius: 56px; transition: border-radius var(--motion-effect); }
   .sheet iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
   .panel.resizing iframe { pointer-events: none; }
   .panel.resizing { transition: none; user-select: none; }
@@ -45,7 +52,7 @@
   .grip {
     position: absolute; z-index: 3; left: -9px; top: -9px; width: 28px; height: 28px; border-radius: 14px;
     display: grid; place-items: center; cursor: nwse-resize; color: #cdbfd3; background: rgba(51, 40, 58, .85);
-    opacity: 0; transition: opacity .2s, transform .35s cubic-bezier(.34, 1.56, .64, 1), border-radius .35s;
+    opacity: 0; transition: opacity var(--motion-effect-fast), transform var(--motion-fast), border-radius var(--motion-fast);
   }
   .panel:hover .grip, .grip:focus-visible, .panel.resizing .grip { opacity: 1; }
   .grip { box-shadow: 0 2px 8px rgba(20, 8, 30, .3); }
@@ -55,20 +62,20 @@
     all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px 0 8px;
     border-radius: 26px; background: #d5f26a; color: #1a1f08; font: 600 15px/1 "EMX Sans", system-ui, sans-serif;
     font-variant-numeric: tabular-nums; box-shadow: 0 8px 24px rgba(20, 8, 30, .28), 0 1px 3px rgba(20, 8, 30, .2);
-    transition: transform .4s cubic-bezier(.34, 1.56, .64, 1), border-radius .45s cubic-bezier(.34, 1.56, .64, 1), background .3s;
-    position: relative; white-space: nowrap;
+    transition: transform var(--motion-fast), border-radius var(--motion-fast), background var(--motion-effect-fast);
+    position: relative; white-space: nowrap; pointer-events: auto;
   }
   .pill:hover { transform: translateY(-2px); border-radius: 18px; }
   .pill:active { transform: scale(.92); }
   .pill.urgent { background: #ffb4a6; color: #3d0a05; }
   .pill.urgent .count { box-shadow: 0 0 0 2px #ffb4a6; }
-  .mark { transition: transform .5s cubic-bezier(.34, 1.56, .64, 1), border-radius .5s cubic-bezier(.34, 1.56, .64, 1); }
+  .mark { transition: transform var(--motion-fast), border-radius var(--motion-fast); }
   .pill:hover .mark { transform: rotate(-12deg); border-radius: 50%; }
-  .pill.open .mark { transform: scale(.9); border-radius: 50%; background: rgba(26, 31, 8, .18); }
+  .pill.open .mark { transform: scale(.9); border-radius: 50%; }
   .pill:focus-visible { outline: 3px solid #dcc7f4; outline-offset: 3px; }
   .pill.only { padding: 0 8px; }
   .pill.open { border-radius: 18px; }
-  .mark { width: 36px; height: 36px; border-radius: 14px; display: grid; place-items: center; background: rgba(26, 31, 8, .1); }
+  .mark { width: 36px; height: 36px; border-radius: 14px; display: block; flex: none; }
   .txt { display: flex; flex-direction: column; gap: 3px; }
   .txt small { font-size: 11px; font-weight: 500; opacity: .7; }
   .txt span { font-weight: 800; font-stretch: 110%; font-size: 16px; }
@@ -78,10 +85,13 @@
     box-shadow: 0 0 0 2px #d5f26a;
   }
   @media (max-width: 480px) { .panel { width: calc(100vw - 24px); } }
-  @media (prefers-reduced-motion: reduce) { .panel, .pill { transition: none; } }
+  @media (prefers-reduced-motion: reduce) {
+    .panel, .panel[hidden], .sheet, .panel[hidden] .sheet, .grip, .pill, .mark { transition: none; }
+    .motion-ripple { display: none; }
+  }
 </style>
 <div class="wrap">
-  <div class="panel" hidden role="dialog" aria-label="Eminus Avisos">
+  <div class="panel" hidden inert role="dialog" aria-label="Eminus Avisos">
     <div class="sheet"></div>
     <div class="edge left" data-dir="w"></div>
     <div class="edge top" data-dir="n"></div>
@@ -90,9 +100,7 @@
     </button>
   </div>
   <button class="pill only" type="button" aria-expanded="false" aria-label="Abrir Eminus Avisos">
-    <span class="mark" aria-hidden="true">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7.5"/><path d="M12 13V9M10 2.5h4"/></svg>
-    </span>
+    <img class="mark" src="${ICON_URL}" alt="">
     <span class="txt" hidden></span>
   </button>
 </div>`;
@@ -100,6 +108,7 @@
   const panel = root.querySelector(".panel");
   const pill = root.querySelector(".pill");
   const txt = root.querySelector(".txt");
+  addRipples(root, ".pill");
   let frame = null;
   let state = {};
   const shown = () => !!state.session && withDefaults(state.settings).floating;
@@ -144,14 +153,18 @@
       panel.querySelector(".sheet").append(frame);
     }
     panel.hidden = false;
+    panel.inert = false;
     pill.classList.add("open");
     pill.setAttribute("aria-expanded", "true");
   }
 
   function close() {
+    const restoreFocus = panel.contains(root.activeElement);
     panel.hidden = true;
+    panel.inert = true;
     pill.classList.remove("open");
     pill.setAttribute("aria-expanded", "false");
+    if (restoreFocus) pill.focus({ preventScroll: true });
   }
 
   pill.addEventListener("click", () => (panel.hidden ? open() : close()));

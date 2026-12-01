@@ -46,7 +46,7 @@
 
 .unit summary .chev {
   color: var(--ink-3);
-  transition: transform 0.2s;
+  transition: transform var(--motion-fast);
 }
 
 .unit[open] summary .chev {

@@ -68,10 +68,12 @@
   "web_accessible_resources": [
     {
       "resources": [
+        "icons/icon128.png",
         "src/ui/app.html",
         "src/ui/fonts/GoogleSansFlex.woff2",
         "src/lib/format.js",
         "src/lib/model.js",
+        "src/lib/motion.js",
         "src/lib/settings.js",
         "src/lib/links.js"
       ],
