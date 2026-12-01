@@ -9,6 +9,7 @@
   const read = () => localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken") || "";
 
   // --- Navegación pedida por la extensión ---
+  // Los parámetros los arma eminusURL() en src/lib/links.js; `kind` llega a enterCourse() en src/lib/api.js.
   const params = new URLSearchParams(location.search);
   const kind = params.get("emx");
   if (kind === "activity" || kind === "content") {

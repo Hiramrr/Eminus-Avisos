@@ -8,7 +8,7 @@ export function isEminus(url) {
   return String(url || "").startsWith(EMINUS_ORIGIN + "/");
 }
 
-// bridge.js lee `emx`, `c`, `a` y `u`, termina la navegación dentro de Eminus y los quita de la barra.
+// bridge.js lee `emx` (activity|content), `c`, `a` y `u` —no puede importar este módulo—, termina la navegación dentro de Eminus y los quita de la barra.
 export function eminusURL({ courseId, activityId, unitId } = {}) {
   if (!courseId) return COURSE_LIST;
   const query = activityId
@@ -18,7 +18,7 @@ export function eminusURL({ courseId, activityId, unitId } = {}) {
 }
 
 // app.js lee el modo (`embed`, `panel`, `tab`) y la vista (`view`, `c`, `a`, `e`, `s`).
-export const APP_PAGE = "src/ui/app.html";
+const APP_PAGE = "src/ui/app.html";
 
 export function appURL(params) {
   return chrome.runtime.getURL(APP_PAGE) + "?" + new URLSearchParams(params);

@@ -4,7 +4,7 @@
 (async () => {
   if (window.top !== window || document.getElementById("emx-float")) return;
   const lib = (path) => import(chrome.runtime.getURL(`src/lib/${path}`));
-  const [{ countdown, DAY }, { countLabel, unread, upcoming }, { withDefaults }, { appURL }] = await Promise.all([
+  const [{ countdown, urgency }, { countLabel, unread, upcoming }, { withDefaults }, { appURL }] = await Promise.all([
     lib("format.js"),
     lib("model.js"),
     lib("settings.js"),
@@ -129,7 +129,7 @@
       small.textContent = "siguiente entrega";
       txt.append(big, small);
       pill.classList.remove("only");
-      pill.classList.toggle("urgent", left < DAY);
+      pill.classList.toggle("urgent", urgency(next.deadline, now) === "high");
       pill.setAttribute("aria-label", `Siguiente entrega en ${big.textContent}. Abrir Eminus Avisos`);
     } else {
       txt.hidden = true;

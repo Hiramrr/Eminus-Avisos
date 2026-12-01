@@ -719,10 +719,6 @@ button.hero:active {
   color: color-mix(in srgb, var(--c) 40%, var(--ink));
 }
 
-.badge {
-  transition: transform 0.5s var(--spring);
-}
-
 .row:hover .badge {
   transform: rotate(-10deg) scale(1.05);
 }

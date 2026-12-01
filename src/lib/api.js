@@ -1,5 +1,6 @@
 // Cliente mínimo de la API de Eminus. Contratos tomados de Eminus_iOS/docs/api.md.
 import { EMINUS_ORIGIN } from "./links.js";
+import { DAY } from "./format.js";
 import { activityRef } from "./model.js";
 import { courseTitle, epoch, flag, identifier, isRow, num, parseDate, pick, readToken, rows, str, titleCase } from "./util.js";
 
@@ -157,7 +158,7 @@ export class Eminus {
       list.push({
         id,
         title: courseTitle(str(raw.nombre, `Curso ${id}`)),
-        current: end == null || end >= Date.now() - 86_400_000,
+        current: end == null || end >= Date.now() - DAY,
         endsAt: end,
         favorite: flag(raw.esFavorito),
         color: /^#[0-9a-f]{6}$/.test(color) && color !== DEFAULT_COURSE_COLOR ? color : undefined,

@@ -1,7 +1,7 @@
 import { Eminus, EminusError } from "../lib/api.js";
 import { ago, clock, countdown, DAY, dueGroup, dueLabel, grade, greeting, GROUP_ORDER, longDate, shortDate, size, startOfDay, urgency } from "../lib/format.js";
 import { COURSE_LIST, EMINUS_ORIGIN, WEB } from "../lib/links.js";
-import { activityRef, countLabel, elementRef, unread, upcoming } from "../lib/model.js";
+import { activityRef, countLabel, elementRef, eventTarget, unread, upcoming } from "../lib/model.js";
 import { DEFAULT_SETTINGS, REMINDER_OPTIONS, saveSettings, SYNC_OPTIONS, withDefaults } from "../lib/settings.js";
 import { fold } from "../lib/util.js";
 import { plain, renderRich } from "./richtext.js";
@@ -149,19 +149,14 @@ const course = (id) => courses().find((c) => c.id === id);
 const activities = () => S.data?.activities || [];
 const feed = () => S.feed || [];
 
-const ACTIVITY_KINDS = new Set(["activity", "extension", "grade"]);
-
+// Refs con novedades sin leer que ponen «Nuevo»; una calificación no hace nueva a la actividad.
 function unreadRefs(target) {
-  const events = unread(feed());
-  const matching = target === "content"
-    ? events.filter((e) => e.kind === "content")
-    : events.filter((e) => ACTIVITY_KINDS.has(e.kind) && e.kind !== "grade");
-  return new Set(matching.map((e) => e.ref));
+  return new Set(unread(feed()).filter((e) => eventTarget(e) === target && e.kind !== "grade").map((e) => e.ref));
 }
 
 function markTargetRead(ref, target) {
   const ids = unread(feed())
-    .filter((e) => e.ref === ref && (target === "content" ? e.kind === "content" : ACTIVITY_KINDS.has(e.kind)))
+    .filter((e) => e.ref === ref && eventTarget(e) === target)
     .map((e) => e.id);
   if (ids.length) send({ type: "markRead", ids });
 }
@@ -478,7 +473,7 @@ function groupTitle(text, n, cls = "", action = null) {
 
 function activityRow(a, fresh) {
   const c = course(a.courseId);
-  const isNew = fresh.has(activityRef(a.courseId, a.id));
+  const isNew = fresh.has(a.key);
   let when = "";
   if (a.submitted) when = a.submittedAt ? `entregada ${shortDate(a.submittedAt)}` : "entregada";
   else if (a.deadline && a.deadline <= Date.now()) when = `venció ${dueLabel(a.deadline)}`;
@@ -537,7 +532,7 @@ function feedRow(e) {
   let value = null;
   if (e.kind === "grade") value = h("span", { class: "value done" }, grade(e.grade) + (e.maxGrade ? `/${grade(e.maxGrade)}` : ""));
   else if ((e.kind === "activity" || e.kind === "extension") && e.deadline > Date.now()) {
-    const a = activities().find((x) => activityRef(x.courseId, x.id) === e.ref);
+    const a = activities().find((x) => x.key === e.ref);
     if (!a?.submitted) value = h("span", { class: `value is-${urgency(e.deadline)}`, "data-deadline": e.deadline, "data-fmt": "value" }, countdown(e.deadline));
   } else if (e.kind === "inbox") value = icon("arrow", "chev");
 
@@ -551,7 +546,7 @@ function feedRow(e) {
     onclick: () => {
       if (e.kind === "content") openElement(e.courseId, e.elementId, e.unitId);
       else {
-        if (!e.read && !ACTIVITY_KINDS.has(e.kind)) send({ type: "markRead", ids: [e.id] });
+        if (!e.read && !eventTarget(e)) send({ type: "markRead", ids: [e.id] });
         if (e.kind === "inbox") openWeb();
         else openActivity(e.courseId, e.activityId);
       }
@@ -990,7 +985,7 @@ function openElement(courseId, elementId, unitId) {
   const chips = h("div", { class: "chips" }, chip(c?.title || "Curso", "course", { "--c": courseLook(courseId).color }));
   if (meta?.publishedAt) chips.append(chip(`Publicado ${ago(meta.publishedAt)}`));
   const content = h("div", {}, h("section", { class: "card" }, skeleton()));
-  const target = { courseId, unitId: unit?.id || 0 };
+  const target = { courseId, unitId: unit?.id || unitId || 0 };
   const dock = h("div", { class: "dock" }, h("button", { class: "btn", onclick: () => openInEminus(target) }, "Ver en Eminus", icon("arrow")));
   const view = makeView(c?.title || "Contenido", h("div", {}, unit ? h("p", { class: "d-kicker" }, unit.title) : null, title, chips, content), { dock, action: eminusButton(target, "Abrir en Eminus") });
 
@@ -1172,7 +1167,7 @@ function renderLogin() {
     error,
     submit,
   );
-  const expired = S.status?.state === "signedOut" && S.status?.at;
+  const expired = S.status?.state === "signedOut" && S.status.expired;
   return h(
     "div",
     { class: "login" },
@@ -1227,9 +1222,8 @@ async function load() {
 }
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
-  if (area !== "local") return;
+  if (area !== "local" || !KEYS.some((key) => key in changes)) return;
   await load();
-  if (!S.session) stack = [];
   const top = stack[stack.length - 1];
   // Las vistas de detalle no se reconstruyen, para no perder lo cargado.
   if (top?.redraw && (changes.data || changes.feed)) top.redraw();

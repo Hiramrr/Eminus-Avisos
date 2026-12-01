@@ -1,6 +1,6 @@
 import { Eminus, EminusError, signIn } from "./lib/api.js";
-import { grade, roughly } from "./lib/format.js";
-import { appURL, COURSE_LIST, eminusURL, isEminus, WEB } from "./lib/links.js";
+import { DAY, grade, roughly } from "./lib/format.js";
+import { appURL, COURSE_LIST, EMINUS_ORIGIN, eminusURL, isEminus, WEB } from "./lib/links.js";
 import { countLabel, dueWithinADay, elementRef, unread } from "./lib/model.js";
 import { getSettings } from "./lib/settings.js";
 import { mapLimit, readToken } from "./lib/util.js";
@@ -9,7 +9,7 @@ import { clearCredentials, loadCredentials, saveCredentials } from "./lib/vault.
 const SYNC_ALARM = "sync";
 const TICK_ALARM = "tick";
 const CONTENT_EVERY_MS = 30 * 60_000;
-const FRESH_WINDOW_MS = 3 * 86_400_000;
+const FRESH_WINDOW_MS = 3 * DAY;
 const FEED_LIMIT = 120;
 const ICON = chrome.runtime.getURL("icons/icon128.png");
 // Lo que pertenece a una cuenta: se borra al cerrar sesión o al entrar con otra cuenta.
@@ -45,7 +45,7 @@ async function setSession(token, source) {
 // Eminus dio la sesión por vencida: se conserva lo guardado y se pide entrar otra vez.
 async function expireSession() {
   await local.remove("session");
-  await local.set({ status: { state: "signedOut", at: Date.now() } });
+  await local.set({ status: { state: "signedOut", expired: true, at: Date.now() } });
 }
 
 async function validToken() {
@@ -69,15 +69,28 @@ async function renew() {
 
 // ---------- Sincronización ----------
 
-let syncing = null;
+// Quien pide sincronizar recibe una vuelta que empezó después de pedirla: si ya hay una en curso
+// (quizá de otra cuenta, o sin refrescar el contenido), se forma una más al terminar.
+const REFRESHES_CONTENT = new Set(["manual", "login"]);
+let running = null;
+let queued = null;
 
 function sync(reason) {
-  if (!syncing) {
-    syncing = runSync(reason).finally(() => {
-      syncing = null;
+  if (!running) {
+    running = runSync(reason).finally(() => {
+      running = null;
     });
+    return running;
   }
-  return syncing;
+  if (!queued) {
+    queued = { reason };
+    queued.done = running.then(() => {
+      const { reason: next } = queued;
+      queued = null;
+      return sync(next);
+    });
+  } else if (REFRESHES_CONTENT.has(reason)) queued.reason = reason;
+  return queued.done;
 }
 
 async function runSync(reason) {
@@ -123,7 +136,7 @@ async function pull(api, reason) {
 
   const [courses, profile, counters] = await Promise.all([
     api.courses(),
-    prev.profile && now - (prev.profileAt || 0) < 86_400_000 ? prev.profile : api.profile().catch(() => prev.profile),
+    prev.profile && now - (prev.profileAt || 0) < DAY ? prev.profile : api.profile().catch(() => prev.profile),
     api.counters().catch(() => prev.counters),
   ]);
   const current = courses.filter((c) => c.current);
@@ -146,7 +159,7 @@ async function pull(api, reason) {
   // Contenido: como pide varias consultas por curso, se refresca cada 30 minutos o a mano.
   let content = prev.content || {};
   let contentAt = prev.contentAt || 0;
-  if (reason === "manual" || reason === "login" || now - contentAt > CONTENT_EVERY_MS) {
+  if (REFRESHES_CONTENT.has(reason) || now - contentAt > CONTENT_EVERY_MS) {
     const next = {};
     const pulled = await mapLimit(current, 3, async (course) => {
       const units = [{ id: "0", title: "Inicio" }, ...(await api.units(course.id)).filter((u) => u.id !== "0")];
@@ -177,10 +190,19 @@ async function pull(api, reason) {
   };
 
   const { known, events } = diff(store.known, data, okCourses);
-  // Se lee el feed justo antes de escribir para no deshacer lo marcado como leído mientras tanto.
-  const { feed = [] } = await local.get("feed");
-  await local.set({ data, known, feed: [...events, ...feed].slice(0, FEED_LIMIT) });
+  await updateFeed((feed) => [...events, ...feed].slice(0, FEED_LIMIT), { data, known });
   await announce(events.filter((e) => e.notify));
+}
+
+// Toda escritura del feed pasa por aquí, en fila: así ninguna deshace lo que otra acaba de escribir.
+let feedQueue = Promise.resolve();
+function updateFeed(change, alsoWrite = {}) {
+  const run = async () => {
+    const { feed = [] } = await local.get("feed");
+    await local.set({ ...alsoWrite, feed: change(feed) });
+  };
+  feedQueue = feedQueue.then(run, run);
+  return feedQueue;
 }
 
 function groupBy(list, key) {
@@ -398,7 +420,7 @@ function refreshBadge() {
 
 async function schedule() {
   const settings = await getSettings();
-  const minutes = Math.max(5, Number(settings.syncMinutes) || 15);
+  const minutes = Math.max(5, settings.syncMinutes);
   const existing = await chrome.alarms.get(SYNC_ALARM);
   if (!existing || existing.periodInMinutes !== minutes) {
     await chrome.alarms.create(SYNC_ALARM, { delayInMinutes: 1, periodInMinutes: minutes });
@@ -414,7 +436,7 @@ async function openEminusTab(url, preferTabId) {
   let tab = null;
   if (preferTabId != null) tab = await chrome.tabs.get(preferTabId).catch(() => null);
   if (!isEminus(tab?.url)) {
-    const tabs = await chrome.tabs.query({ url: "https://eminus.uv.mx/*" }).catch(() => []);
+    const tabs = await chrome.tabs.query({ url: `${EMINUS_ORIGIN}/*` }).catch(() => []);
     const [current] = await chrome.tabs.query({ active: true, lastFocusedWindow: true }).catch(() => []);
     tab = tabs.find((t) => t.id === current?.id) || tabs.sort((a, b) => (b.lastAccessed || 0) - (a.lastAccessed || 0))[0] || null;
   }
@@ -490,9 +512,8 @@ const handlers = {
 
   // Sin `ids`, marca todo.
   async markRead(msg) {
-    const { feed = [] } = await local.get("feed");
     const ids = msg.ids ? new Set(msg.ids) : null;
-    await local.set({ feed: feed.map((e) => (!ids || ids.has(e.id) ? { ...e, read: true } : e)) });
+    await updateFeed((feed) => feed.map((e) => (!ids || ids.has(e.id) ? { ...e, read: true } : e)));
     return { ok: true };
   },
 
