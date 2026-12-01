@@ -1,0 +1,74 @@
+* {
+  box-sizing: border-box;
+  min-width: 0;
+}
+
+html,
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font: 14px/1.4 var(--font);
+  font-variation-settings: "ROND" 40;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  overflow-wrap: break-word;
+}
+
+body.popup {
+  width: 392px;
+  height: 596px;
+  overflow: hidden;
+}
+
+.app {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background: var(--bg);
+}
+
+body.popup .app {
+  height: 596px;
+}
+
+body.embed .app {
+  height: 100vh;
+}
+
+body.wide .app {
+  max-width: 1100px;
+  margin: 0 auto;
+}
+
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  cursor: pointer;
+  text-align: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+a {
+  color: inherit;
+}
+
+svg {
+  display: block;
+  flex: none;
+}
+
+.big,
+.value {
+  font-variant-numeric: tabular-nums;
+}

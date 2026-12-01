@@ -1,0 +1,112 @@
+/* ---------- Estados ---------- */
+
+.empty {
+  padding: 34px 26px;
+  border-radius: 26px;
+  background: var(--surface);
+  text-align: center;
+  color: var(--ink-2);
+  margin-top: 6px;
+}
+
+.empty .blob {
+  display: grid;
+  place-items: center;
+  width: 92px;
+  height: 92px;
+  margin: 0 auto 14px;
+  background: var(--lavender);
+  color: var(--on-lavender);
+  animation: spin-slow 18s linear infinite;
+}
+
+.empty .blob svg {
+  animation: spin-slow 18s linear infinite reverse;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.empty h3 {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.empty p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 13px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  line-height: 1.45;
+  background: var(--surface-2);
+}
+
+.notice span {
+  flex: 1;
+}
+
+.notice button {
+  flex: none;
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.skel {
+  height: 14px;
+  margin: 10px 0;
+  border-radius: 7px;
+  background: linear-gradient(90deg, var(--surface-2) 25%, var(--surface-3) 50%, var(--surface-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.2s infinite;
+}
+
+.skel.block {
+  height: 68px;
+  border-radius: 24px;
+  margin: 6px 0;
+}
+
+.skel.w50 {
+  width: 50%;
+}
+
+.skel.w80 {
+  width: 80%;
+}
+
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 60px;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100% - 32px);
+  padding: 11px 16px;
+  border-radius: 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--bg);
+  background: var(--ink);
+  z-index: 10;
+}

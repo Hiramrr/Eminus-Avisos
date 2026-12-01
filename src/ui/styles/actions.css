@@ -1,0 +1,57 @@
+/* Acción principal fija al pie */
+.dock {
+  flex: none;
+  display: flex;
+  gap: 8px;
+  padding: 10px 14px 14px;
+  background: var(--bg);
+}
+
+.btn {
+  transition: border-radius 0.4s var(--spring), transform 0.35s var(--spring), background 0.15s;
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 24px;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  background: var(--lavender);
+  color: var(--on-lavender);
+}
+
+.btn:hover {
+  background: var(--lavender-2);
+}
+
+.btn:active {
+  transform: scale(0.96);
+  border-radius: 14px;
+}
+
+.btn.primary {
+  background: var(--lime);
+  color: var(--on-lime);
+}
+
+.btn.primary:hover {
+  background: var(--lime-2);
+}
+
+.btn.dark {
+  background: var(--on-lime);
+  color: var(--lime);
+}
+
+.btn.dark:hover {
+  filter: brightness(1.25);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

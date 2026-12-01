@@ -1,0 +1,74 @@
+@font-face {
+  font-family: "Google Sans Flex";
+  src: url("../fonts/GoogleSansFlex.woff2") format("woff2");
+  font-weight: 400 800;
+  font-stretch: 75% 125%;
+  font-display: swap;
+}
+
+:root {
+  --bg: #fcf8fd;
+  --surface: #f3ecf6;
+  --surface-2: #e9e0ee;
+  --surface-3: #ddd2e4;
+  --ink: #1e1622;
+  --ink-2: #4d4352;
+  --ink-3: #7c7083;
+  --lime: #d5f26a;
+  --lime-2: #c3e04f;
+  --on-lime: #1a1f08;
+  --lavender: #e4d3fa;
+  --lavender-2: #d3bdf3;
+  --on-lavender: #2b1742;
+  --tile-off: #efe6f6;
+  --red: #b3261e;
+  --amber: #8a5a00;
+  --green: #3b6b1f;
+  --focus: #6b4fa0;
+  --coral: #ffb4a6;
+  --coral-2: #ff9785;
+  --on-coral: #3d0a05;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --spring-soft: cubic-bezier(0.22, 1.3, 0.36, 1);
+  --font: "Google Sans Flex", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #1b1420;
+    --surface: #271e2d;
+    --surface-2: #33283a;
+    --surface-3: #403446;
+    --ink: #f4ebf7;
+    --ink-2: #cdbfd3;
+    --ink-3: #9a8ca1;
+    --lavender: #dcc7f4;
+    --lavender-2: #cdb2f0;
+    --tile-off: #33283b;
+    --red: #ffb4ab;
+    --amber: #f6cd7a;
+    --green: #b9e58a;
+    --focus: #dcc7f4;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"] {
+  --bg: #1b1420;
+  --surface: #271e2d;
+  --surface-2: #33283a;
+  --surface-3: #403446;
+  --ink: #f4ebf7;
+  --ink-2: #cdbfd3;
+  --ink-3: #9a8ca1;
+  --lavender: #dcc7f4;
+  --lavender-2: #cdb2f0;
+  --tile-off: #33283b;
+  --red: #ffb4ab;
+  --amber: #f6cd7a;
+  --green: #b9e58a;
+  --focus: #dcc7f4;
+  color-scheme: dark;
+}
