@@ -1,0 +1,79 @@
+{
+  "manifest_version": 3,
+  "name": "Eminus Avisos",
+  "short_name": "Eminus",
+  "description": "Tus pendientes de Eminus (UV) con cuenta regresiva, avisos de lo nuevo y acceso rápido a actividades y contenido.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "storage",
+    "alarms",
+    "notifications",
+    "sidePanel"
+  ],
+  "host_permissions": [
+    "https://eminus.uv.mx/*"
+  ],
+  "background": {
+    "service_worker": "src/background.js",
+    "type": "module"
+  },
+  "action": {
+    "default_title": "Eminus Avisos",
+    "default_popup": "src/ui/app.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png",
+      "48": "icons/icon48.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "src/ui/app.html?panel=1"
+  },
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "https://eminus.uv.mx/eminus4/*"
+      ],
+      "js": [
+        "src/content/bridge.js"
+      ],
+      "run_at": "document_start"
+    },
+    {
+      "matches": [
+        "https://eminus.uv.mx/eminus4/*"
+      ],
+      "js": [
+        "src/content/float.js"
+      ],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://eminus.uv.mx/aplicativoEminus/actividad-detalle/*"
+      ],
+      "js": [
+        "src/content/detail.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "src/ui/app.html",
+        "src/ui/fonts/GoogleSansFlex.woff2"
+      ],
+      "matches": [
+        "https://eminus.uv.mx/*"
+      ]
+    }
+  ]
+}
