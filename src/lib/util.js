@@ -15,7 +15,6 @@ export function num(raw) {
   return Number.isFinite(value) ? value : undefined;
 }
 
-// Identificador numérico positivo de Eminus, como texto.
 export function identifier(raw) {
   const value = str(raw);
   return /^\d{1,19}$/.test(value) && /[1-9]/.test(value) ? value.replace(/^0+(?=\d)/, "") : undefined;

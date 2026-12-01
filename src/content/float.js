@@ -1,5 +1,3 @@
-// Botón flotante en Eminus: una píldora con el tiempo que falta para la siguiente entrega.
-// Al pulsarla abre la interfaz de la extensión en un panel flotante (iframe de la extensión).
 // Es un content script clásico: las reglas compartidas se importan como módulos de la extensión.
 (async () => {
   if (window.top !== window || document.getElementById("emx-float")) return;
@@ -41,11 +39,9 @@
   .sheet iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
   .panel.resizing iframe { pointer-events: none; }
   .panel.resizing { transition: none; user-select: none; }
-  /* Bordes y esquina para cambiar el tamaño (el panel crece hacia arriba y a la izquierda). */
   .edge { position: absolute; z-index: 2; }
   .edge.left { left: -5px; top: 28px; bottom: 28px; width: 10px; cursor: ew-resize; }
   .edge.top { top: -5px; left: 28px; right: 28px; height: 10px; cursor: ns-resize; }
-  /* En la esquina redondeada, fuera del contenido. */
   .grip {
     position: absolute; z-index: 3; left: -9px; top: -9px; width: 28px; height: 28px; border-radius: 14px;
     display: grid; place-items: center; cursor: nwse-resize; color: #cdbfd3; background: rgba(51, 40, 58, .85);
@@ -160,7 +156,6 @@
 
   pill.addEventListener("click", () => (panel.hidden ? open() : close()));
   document.addEventListener("keydown", (e) => e.key === "Escape" && !panel.hidden && close());
-  // Clic fuera del panel lo cierra.
   document.addEventListener("pointerdown", (e) => !panel.hidden && !e.composedPath().includes(host) && close(), true);
   window.addEventListener("message", (e) => {
     if (frame && e.source === frame.contentWindow && e.data?.emx === "close") close();

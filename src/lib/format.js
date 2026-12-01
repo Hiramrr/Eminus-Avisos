@@ -8,7 +8,6 @@ export function startOfDay(t) {
   return d.getTime();
 }
 
-// Tiempo que falta, corto: «12 min», «3 h 20 min», «2 d 4 h», «15 días».
 export function countdown(deadline, now = Date.now()) {
   const left = deadline - now;
   if (left <= 0) return "Vencida";
@@ -26,7 +25,6 @@ export function countdown(deadline, now = Date.now()) {
   return `${Math.round(left / DAY)} días`;
 }
 
-// Tiempo redondeado para los avisos del sistema: «50 min», «3 h», «2 días».
 export function roughly(ms) {
   const min = Math.max(1, Math.round(ms / MIN));
   if (min < 60) return `${min} min`;
@@ -35,7 +33,6 @@ export function roughly(ms) {
   return `${Math.round(h / 24)} días`;
 }
 
-// Reloj largo para la siguiente entrega.
 export function clock(deadline, now = Date.now()) {
   let left = Math.max(0, deadline - now);
   const d = Math.floor(left / DAY);

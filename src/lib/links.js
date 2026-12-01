@@ -8,7 +8,7 @@ export function isEminus(url) {
   return String(url || "").startsWith(EMINUS_ORIGIN + "/");
 }
 
-// bridge.js lee `emx` (activity|content), `c`, `a` y `u` —no puede importar este módulo—, termina la navegación dentro de Eminus y los quita de la barra.
+// bridge.js lee `emx` (activity|content), `c`, `a` y `u` (no puede importar este módulo) y los quita de la barra.
 export function eminusURL({ courseId, activityId, unitId } = {}) {
   if (!courseId) return COURSE_LIST;
   const query = activityId

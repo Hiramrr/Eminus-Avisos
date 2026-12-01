@@ -303,7 +303,6 @@ export class Eminus {
     };
   }
 
-  // Conteos globales: mensajes, foros y exámenes nuevos.
   async counters() {
     const row = detailRow(await this.legacy("/Global/NotificacionesUsuario"));
     if (!row) return {};
@@ -339,7 +338,6 @@ export class Eminus {
   }
 }
 
-// Visible y con la fecha de publicación ya cumplida: lo que el docente aún no libera no se muestra.
 function published(row) {
   if (hidden(row)) return false;
   const from = publishedAt(row);

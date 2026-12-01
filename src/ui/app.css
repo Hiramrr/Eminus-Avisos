@@ -1,6 +1,3 @@
-/* Eminus Avisos — estilo expresivo: ciruela profundo, tarjeta lima protagonista,
-   mosaicos lavanda y filas como tarjetas redondeadas. */
-
 @font-face {
   font-family: "Google Sans Flex";
   src: url("fonts/GoogleSansFlex.woff2") format("woff2");
@@ -31,7 +28,6 @@
   --coral: #ffb4a6;
   --coral-2: #ff9785;
   --on-coral: #3d0a05;
-  /* Movimiento con rebote (M3 Expressive) */
   --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
   --spring-soft: cubic-bezier(0.22, 1.3, 0.36, 1);
   --font: "Google Sans Flex", "Google Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -96,7 +92,6 @@ body {
   overflow-wrap: break-word;
 }
 
-/* El popup tiene tamaño fijo; el panel lateral y la pestaña son fluidos. */
 body.popup {
   width: 392px;
   height: 596px;
@@ -425,7 +420,6 @@ button.hero:active {
   overflow: hidden;
 }
 
-/* Progreso ondulado: lo transcurrido ondea; lo que falta es una línea con un punto final. */
 .meter {
   display: flex;
   align-items: center;
@@ -517,7 +511,6 @@ button.hero:active {
   transform: scale(0.92);
 }
 
-/* La opción elegida cambia de forma: de squircle a casi píldora. */
 .tile[aria-selected="true"] {
   background: var(--lavender);
   color: var(--on-lavender);
@@ -1770,7 +1763,7 @@ button.hero:active {
   border-radius: 12px;
 }
 
-/* ---------- Entrada con rebote (solo al abrir o cambiar de pestaña) ---------- */
+/* ---------- Entrada con rebote ---------- */
 
 @keyframes rise {
   from {

@@ -18,8 +18,6 @@ const OVERDUE_WINDOW = 14 * DAY;
 const PALETTE = ["#9b7be0", "#4fb3a4", "#e2856a", "#d2a93c", "#6f9ee8", "#d97aa6", "#7fb86a", "#c98a4b", "#5fa8c9", "#b98fd6"];
 
 // ---------- Formas expresivas ----------
-// Contornos tipo Material 3 Expressive (galleta, trébol, flor, sol, squircle) calculados en polar.
-// Se usan como máscara, así que escalan a cualquier tamaño.
 const SHAPES = [
   { n: 9, a: 0.075 }, // galleta
   { n: 4, a: 0.2 }, // trébol
@@ -61,13 +59,12 @@ let S = {};
 let settings = { ...DEFAULT_SETTINGS };
 let tab = "agenda";
 let agendaFilter = "todo";
-let animateNext = true; // animación de entrada solo al abrir o cambiar de pestaña
+let animateNext = true;
 let query = "";
 let stack = [];
 let windowId = null;
 const detailCache = () => ({ details: new Map(), elementFiles: new Map() });
 let cache = detailCache();
-// Qué materias, unidades y archivos están desplegados en la pestaña Contenido.
 const openCourses = new Set();
 const openUnits = new Set();
 const openFiles = new Set();
@@ -83,7 +80,7 @@ function h(tag, props, ...children) {
     if (k === "class") el.className = v;
     else if (k === "style") for (const [p, val] of Object.entries(v)) el.style.setProperty(p, val);
     else if (k.startsWith("on")) el.addEventListener(k.slice(2), v);
-    else if (k === "svg") el.innerHTML = ICONS[v]; // solo íconos propios
+    else if (k === "svg") el.innerHTML = ICONS[v]; // solo íconos propios, nunca texto de Eminus
     else el.setAttribute(k, v === true ? "" : v);
   }
   for (const child of children.flat(Infinity)) {
@@ -149,7 +146,6 @@ const course = (id) => courses().find((c) => c.id === id);
 const activities = () => S.data?.activities || [];
 const feed = () => S.feed || [];
 
-// Refs con novedades sin leer que ponen «Nuevo»; una calificación no hace nueva a la actividad.
 function unreadRefs(target) {
   return new Set(unread(feed()).filter((e) => eventTarget(e) === target && e.kind !== "grade").map((e) => e.ref));
 }
@@ -235,7 +231,6 @@ function header() {
   );
 }
 
-// La tarjeta lima: siempre muestra lo siguiente que vence.
 function hero() {
   const now = Date.now();
   const list = pending(now);
@@ -269,7 +264,6 @@ function hero() {
   );
 }
 
-// Progreso ondulado (M3 Expressive): la parte transcurrida ondea, lo que falta es una línea.
 function meter(start, deadline, style) {
   return h(
     "div",
@@ -380,7 +374,6 @@ function row({ badge, title, sub, value, onclick, cls = "", tag, label }) {
   );
 }
 
-// Un solo ícono para todas las materias; el color distingue cada una.
 function courseLook(courseId) {
   let index = currentCourses().findIndex((c) => c.id === courseId);
   if (index < 0) {
@@ -675,7 +668,6 @@ function elementRow(courseId, unitId, el, fresh, { publishedPrefix = "", value }
   });
 }
 
-// Fila de un elemento: abrirlo, o desplegar y descargar sus archivos ahí mismo.
 function contentRow(courseId, unit, el, fresh) {
   const key = elementRef(courseId, el.id);
   const { details, elementFiles } = cache;

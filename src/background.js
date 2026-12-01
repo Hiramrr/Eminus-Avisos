@@ -12,9 +12,7 @@ const CONTENT_EVERY_MS = 30 * 60_000;
 const FRESH_WINDOW_MS = 3 * DAY;
 const FEED_LIMIT = 120;
 const ICON = chrome.runtime.getURL("icons/icon128.png");
-// Lo que pertenece a una cuenta: se borra al cerrar sesión o al entrar con otra cuenta.
 const ACCOUNT_KEYS = ["data", "known", "feed", "reminded"];
-// El número del ícono se calcula con esto; cualquier cambio en estas claves lo recalcula.
 const BADGE_INPUTS = ["feed", "data", "status", "settings"];
 
 const local = chrome.storage.local;
@@ -33,7 +31,6 @@ async function setSession(token, source) {
   const claims = readToken(token);
   if (claims.exp && claims.exp < Date.now()) return false;
   const { data } = await local.get("data");
-  // Otra cuenta: empezar de cero para no mezclar pendientes ni avisos.
   if (claims.account && data?.account && data.account !== claims.account) await local.remove(ACCOUNT_KEYS);
   await local.set({
     session: { token, exp: claims.exp, account: claims.account, source, savedAt: Date.now() },
@@ -42,7 +39,6 @@ async function setSession(token, source) {
   return true;
 }
 
-// Eminus dio la sesión por vencida: se conserva lo guardado y se pide entrar otra vez.
 async function expireSession() {
   await local.remove("session");
   await local.set({ status: { state: "signedOut", expired: true, at: Date.now() } });
@@ -69,8 +65,6 @@ async function renew() {
 
 // ---------- Sincronización ----------
 
-// Quien pide sincronizar recibe una vuelta que empezó después de pedirla: si ya hay una en curso
-// (quizá de otra cuenta, o sin refrescar el contenido), se forma una más al terminar.
 const REFRESHES_CONTENT = new Set(["manual", "login"]);
 let running = null;
 let queued = null;
@@ -141,7 +135,6 @@ async function pull(api, reason) {
   ]);
   const current = courses.filter((c) => c.current);
 
-  // Actividades: si un curso falla se conservan las de la última sincronización.
   const prevByCourse = groupBy(prev.activities || [], "courseId");
   const results = await mapLimit(current, 4, (course) => api.activities(course.id));
   const failed = results.find((r) => r?.error?.kind === "signedOut");
@@ -211,9 +204,6 @@ function groupBy(list, key) {
   return out;
 }
 
-// Compara con lo ya visto y devuelve las novedades. Un curso que aparece por primera vez
-// (o la primera sincronización) se registra en silencio: solo entra al feed lo publicado
-// en los últimos 3 días, sin notificación.
 function diff(known, data, okCourses) {
   const now = Date.now();
   const courseName = Object.fromEntries(data.courses.map((c) => [c.id, c.title]));
@@ -298,12 +288,10 @@ function diff(known, data, okCourses) {
 
 // ---------- Avisos ----------
 
-// El id de cada aviso empieza con su destino; onClicked lo abre.
 const toActivity = (courseId, activityId) => `act|${courseId}|${activityId}`;
 const toElement = (courseId, elementId) => `el|${courseId}|${elementId}`;
 const join = (...parts) => parts.filter(Boolean).join(" · ");
 
-// Por cada tipo de novedad: qué ajuste la permite, a dónde lleva y cómo se anuncia.
 const NOTICES = {
   activity: {
     setting: "activities",
@@ -351,7 +339,6 @@ async function announce(events) {
   if (!events.length) return;
   const settings = await getSettings();
   const allowed = events.filter((e) => NOTICES[e.kind] && settings.notify[NOTICES[e.kind].setting]);
-  // Muchas novedades a la vez se agrupan en un solo aviso.
   if (allowed.length > 3) {
     const courses = [...new Set(allowed.map((e) => e.course).filter(Boolean))];
     return notify("feed", {
@@ -363,7 +350,6 @@ async function announce(events) {
   for (const e of allowed) await notify(NOTICES[e.kind].target(e), NOTICES[e.kind].show(e));
 }
 
-// Recordatorios de fecha límite: se revisan cada minuto sin tocar la red.
 async function tick() {
   const settings = await getSettings();
   if (!settings.notify.deadlines || !settings.reminders.length) return;
@@ -430,8 +416,6 @@ async function schedule() {
 
 // ---------- Abrir cosas ----------
 
-// Abre una página de Eminus: si ya hay una pestaña de Eminus, la reutiliza y la trae al frente;
-// si no, abre una nueva. `preferTabId` es la pestaña desde la que se pidió (el panel flotante).
 async function openEminusTab(url, preferTabId) {
   let tab = null;
   if (preferTabId != null) tab = await chrome.tabs.get(preferTabId).catch(() => null);
@@ -469,7 +453,6 @@ const handlers = {
     if (!token || session?.token === token) return { ok: true };
     const claims = readToken(token);
     if (!claims.exp || claims.exp < Date.now()) return { ok: false };
-    // Se conserva un token más largo obtenido por la extensión, salvo que cambie la cuenta.
     if (session?.exp && session.exp > claims.exp && session.account === claims.account) return { ok: true };
     await setSession(token, "web");
     if (!session || session.account !== claims.account) sync("login");
@@ -495,7 +478,7 @@ const handlers = {
     return { ok: true };
   },
 
-  // La sesión dejó de servir en una vista de detalle: intenta renovarla y, si no, pide entrar otra vez.
+  // app.js lo pide cuando la sesión dejó de servir en una vista de detalle.
   async expire() {
     const token = await renew().catch(() => null);
     if (!token) await expireSession();
@@ -510,7 +493,6 @@ const handlers = {
     return { token: await validToken().catch(() => null) };
   },
 
-  // Sin `ids`, marca todo.
   async markRead(msg) {
     const ids = msg.ids ? new Set(msg.ids) : null;
     await updateFeed((feed) => feed.map((e) => (!ids || ids.has(e.id) ? { ...e, read: true } : e)));
@@ -531,7 +513,7 @@ const handlers = {
     return { ok: true };
   },
 
-  // «Abrir Eminus» desde cualquier vista: reutiliza la pestaña de Eminus si existe. Solo hacia eminus.uv.mx.
+  // Lo piden los botones «Abrir Eminus» de app.js.
   async navigate(msg, sender) {
     const url = String(msg.url || "");
     if (!isEminus(url)) return { ok: false };

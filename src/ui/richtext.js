@@ -1,7 +1,6 @@
 import { EMINUS_ORIGIN } from "../lib/links.js";
 
-// El HTML de Eminus se reconstruye con una lista de etiquetas permitidas. DOMParser crea un
-// documento inerte; solo se copian texto, etiquetas seguras y enlaces http(s)/mailto.
+// El HTML de Eminus se reconstruye con una lista de etiquetas permitidas: DOMParser crea un documento inerte.
 const ALLOWED = new Set([
   "P", "BR", "B", "STRONG", "I", "EM", "U", "S", "SUB", "SUP", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE",
   "H1", "H2", "H3", "H4", "H5", "H6", "TABLE", "THEAD", "TBODY", "TR", "TD", "TH", "HR", "SPAN", "DIV", "A", "IMG",

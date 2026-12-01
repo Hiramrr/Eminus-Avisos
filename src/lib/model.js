@@ -8,13 +8,11 @@ export const elementRef = (courseId, elementId) => `${courseId}-${elementId}`;
 
 const ACTIVITY_EVENTS = new Set(["activity", "extension", "grade"]);
 
-// A qué apunta una novedad: "activity", "content" o nada (avisos de la bandeja de Eminus).
 export function eventTarget(event) {
   if (ACTIVITY_EVENTS.has(event.kind)) return "activity";
   return event.kind === "content" ? "content" : null;
 }
 
-// Pendientes con fecha límite todavía por delante, la más próxima primero.
 export function upcoming(activities = [], now = Date.now()) {
   return activities.filter((a) => !a.submitted && a.deadline > now).sort((a, b) => a.deadline - b.deadline);
 }
