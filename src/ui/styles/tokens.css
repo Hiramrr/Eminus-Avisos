@@ -8,13 +8,16 @@
 
 :root,
 [data-palette="lavanda"] {
+  /* Ícono: igual en claro y oscuro. */
+  --mark-tile: #1b1420;
+  --mark: #d5f26a;
   --bg: #fcf8fd;
   --surface: #f3ecf6;
   --surface-2: #e9e0ee;
   --surface-3: #ddd2e4;
   --ink: #1e1622;
   --ink-2: #4d4352;
-  --ink-3: #7c7083;
+  --ink-3: #716578;
   --lime: #d5f26a;
   --lime-2: #c3e04f;
   --on-lime: #1a1f08;

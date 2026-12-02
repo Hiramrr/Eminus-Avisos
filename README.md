@@ -23,7 +23,7 @@ Estilo expresivo, como un widget de Android: fondo ciruela (o lavanda muy claro 
 - La pestaña elegida se vuelve píldora, las filas se encogen al pulsarlas y las listas entran con rebote al cambiar de pestaña.
 - Respeta «reducir movimiento» del sistema.
 
-En Ajustes → Apariencia se elige el modo (sistema, claro u oscuro) y una de seis paletas, cada una con versión clara y oscura: Lavanda (la predeterminada), Océano, Salvia, Sakura, Café y Grafito. El botón flotante sobre Eminus usa la misma paleta.
+En Ajustes → Apariencia se elige el modo (sistema, claro u oscuro) y una de seis paletas, cada una con versión clara y oscura: Lavanda (la predeterminada), Océano, Salvia, Sakura, Café y Grafito. También se pueden crear temas propios (hasta 12): basta elegir un color y la extensión genera la paleta completa, clara y oscura, con vista previa en vivo mientras se edita. El botón flotante sobre Eminus usa la misma paleta.
 
 La tipografía es Google Sans Flex con ejes de peso, ancho y redondez, incluida en `src/ui/fonts` (licencia OFL).
 

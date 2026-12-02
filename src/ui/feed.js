@@ -2,7 +2,7 @@ import { ago, countdown, DAY, grade, startOfDay, urgency } from "../lib/format.j
 import { eventTarget, unread } from "../lib/model.js";
 import { emptyState, groupTitle, row } from "./components.js";
 import { activities, feed } from "./data.js";
-import { h, icon } from "./dom.js";
+import { h, icon, sr } from "./dom.js";
 import { openWeb, send } from "./runtime.js";
 
 const KIND = {
@@ -28,7 +28,7 @@ export function renderFeed({ openActivity, openElement }) {
   for (const e of items) {
     const b = bucket(e.at);
     if (b !== last) {
-      const action = last === null && unreadCount ? h("button", { class: "text-btn", onclick: () => send({ type: "markRead" }) }, "Marcar como leído") : null;
+      const action = last === null && unreadCount ? h("button", { class: "text-btn", "data-focus-key": "feed:mark-read", onclick: () => send({ type: "markRead" }) }, "Marcar como leído") : null;
       out.push(groupTitle(b, null, "", action));
       list = h("div", { class: "list" });
       out.push(list);
@@ -44,20 +44,26 @@ function feedRow(e, openActivity, openElement) {
   const where = [e.course, e.kind === "content" ? e.unit : null].filter(Boolean).join(" · ");
   const what = `${label} · ${ago(e.at)}`;
   let value = null;
-  if (e.kind === "grade") value = h("span", { class: "value done" }, grade(e.grade) + (e.maxGrade ? `/${grade(e.maxGrade)}` : ""));
-  else if ((e.kind === "activity" || e.kind === "extension") && e.deadline > Date.now()) {
+  if (e.kind === "grade") {
+    value = h(
+      "span",
+      { class: "value done" },
+      h("span", { "aria-hidden": "true" }, grade(e.grade) + (e.maxGrade ? `/${grade(e.maxGrade)}` : "")),
+      sr(`Calificación: ${grade(e.grade)}${e.maxGrade ? ` de ${grade(e.maxGrade)}` : ""}`),
+    );
+  } else if ((e.kind === "activity" || e.kind === "extension") && e.deadline > Date.now()) {
     const a = activities().find((x) => x.key === e.ref);
     if (!a?.submitted) value = h("span", { class: `value is-${urgency(e.deadline)}`, "data-deadline": e.deadline, "data-fmt": "value" }, countdown(e.deadline));
-  } else if (e.kind === "inbox") value = icon("arrow", "chev");
+  } else if (e.kind === "inbox") value = [icon("arrow", "chev"), sr(" (se abre en una pestaña nueva)")];
 
   return row({
-    badge: h("span", { class: `badge k-${e.kind} sh-${shape}`, svg: iconName }),
+    badge: h("span", { class: `badge k-${e.kind} sh-${shape}`, svg: iconName, "aria-hidden": "true" }),
     title: e.title,
     sub: where || what,
     meta: where ? what : null,
     value,
     cls: e.read ? "read" : "unread",
-    label: `${e.read ? "" : "Sin leer: "}${label}: ${e.title}`,
+    prefix: e.read ? null : sr("Sin leer. "),
     navKey: `feed:${e.id}`,
     onclick: ({ currentTarget }) => {
       if (e.kind === "content") openElement(e.courseId, e.elementId, e.unitId, currentTarget);

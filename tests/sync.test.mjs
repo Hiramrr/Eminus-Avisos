@@ -327,12 +327,12 @@ test("content scripts can read only the floating button settings and summary", a
     assert.deepEqual(await w.call({ type }, webSender), { ok: false });
   }
   assert.deepEqual(await w.call({ type: "getFloatState" }, webSender), {
-    shown: true, deadline, count: 1, theme: "dark", palette: "cafe", floatSize: { w: 400, h: 500 },
+    shown: true, deadline, count: 1, theme: "dark", palette: "cafe", customPalettes: [], floatSize: { w: 400, h: 500 },
   });
   assert.deepEqual(await w.call({ type: "getFloatState" }, { ...webSender, frameId: 1 }), { ok: false });
   const detail = { ...webSender, url: eminus + "/aplicativoEminus/actividad-detalle/4" };
   assert.deepEqual(await w.call({ type: "getFloatState" }, detail), { ok: false });
-  assert.deepEqual(await w.call({ type: "getFloatTheme" }, detail), { theme: "dark", palette: "cafe" });
+  assert.deepEqual(await w.call({ type: "getFloatTheme" }, detail), { theme: "dark", palette: "cafe", customPalettes: [] });
   assert.deepEqual(await w.call({ type: "login" }, { ...appSender, frameId: 1 }), { ok: false });
   assert.deepEqual(await w.call({ type: "token" }), { token: jwt("zs1") });
 });

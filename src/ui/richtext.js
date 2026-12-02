@@ -3,9 +3,10 @@ import { EMINUS_ORIGIN } from "../lib/links.js";
 // El template evita que el navegador cargue recursos antes de que se revise el HTML.
 const ALLOWED = new Set([
   "P", "BR", "B", "STRONG", "I", "EM", "U", "S", "SUB", "SUP", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE",
-  "H1", "H2", "H3", "H4", "H5", "H6", "TABLE", "THEAD", "TBODY", "TR", "TD", "TH", "HR", "SPAN", "DIV", "A", "IMG",
+  "H1", "H2", "H3", "H4", "H5", "H6", "TABLE", "CAPTION", "THEAD", "TBODY", "TFOOT", "TR", "TD", "TH", "HR", "SPAN", "DIV", "A", "IMG",
 ]);
 const DROP = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEMPLATE", "HEAD", "SVG", "OBJECT", "EMBED", "FORM", "INPUT", "BUTTON", "SELECT", "TEXTAREA", "LINK", "META"]);
+const SCOPES = new Set(["col", "row", "colgroup", "rowgroup"]);
 
 function safeLink(raw) {
   if (!raw) return undefined;
@@ -17,12 +18,22 @@ function safeLink(raw) {
   }
 }
 
+function srOnly(text) {
+  const s = document.createElement("span");
+  s.className = "sr-only";
+  s.textContent = text;
+  return s;
+}
+
 function external(href, text) {
   const a = document.createElement("a");
   a.href = href;
   a.target = "_blank";
   a.rel = "noopener noreferrer";
-  a.textContent = text;
+  const arrow = document.createElement("span");
+  arrow.setAttribute("aria-hidden", "true");
+  arrow.textContent = " ↗";
+  a.append(text, arrow, srOnly(" (se abre en una pestaña nueva)"));
   return a;
 }
 
@@ -37,14 +48,14 @@ function copy(node, out) {
     if (DROP.has(tag)) continue;
     if (tag === "IFRAME" || tag === "VIDEO" || tag === "AUDIO") {
       const href = safeLink(child.getAttribute("src"));
-      if (href) out.append(external(href, tag === "IFRAME" ? "Abrir contenido incrustado ↗" : "Abrir multimedia ↗"));
+      if (href) out.append(external(href, tag === "IFRAME" ? "Abrir contenido incrustado" : "Abrir multimedia"));
       continue;
     }
     if (!ALLOWED.has(tag)) {
       copy(child, out);
       continue;
     }
-    const el = document.createElement(/^H[1-3]$/.test(tag) ? "h4" : /^H[4-6]$/.test(tag) ? "h5" : tag.toLowerCase());
+    const el = document.createElement(/^H[1-3]$/.test(tag) ? "h3" : /^H[4-6]$/.test(tag) ? "h4" : tag.toLowerCase());
     if (tag === "A") {
       const href = safeLink(child.getAttribute("href"));
       if (href) {
@@ -62,8 +73,24 @@ function copy(node, out) {
     } else if (tag === "TD" || tag === "TH") {
       const span = Number(child.getAttribute("colspan"));
       if (span > 1 && span < 20) el.colSpan = span;
+      const rspan = Number(child.getAttribute("rowspan"));
+      if (rspan > 1 && rspan < 50) el.rowSpan = rspan;
+      const scope = child.getAttribute("scope")?.toLowerCase();
+      if (tag === "TH" && scope && SCOPES.has(scope)) el.scope = scope;
     }
     copy(child, el);
+    if (tag === "A" && el.href) {
+      const hasName = el.textContent.trim() || [...el.querySelectorAll("img")].some((img) => img.alt.trim());
+      if (!hasName) {
+        try {
+          el.setAttribute("aria-label", `Abrir enlace en ${new URL(el.href).host} (se abre en una pestaña nueva)`);
+        } catch {
+          el.setAttribute("aria-label", "Abrir enlace (se abre en una pestaña nueva)");
+        }
+      } else {
+        el.append(srOnly(" (se abre en una pestaña nueva)"));
+      }
+    }
     out.append(el);
   }
 }
@@ -80,6 +107,9 @@ export function renderRich(html) {
   box.querySelectorAll("table").forEach((t) => {
     const wrap = document.createElement("div");
     wrap.className = "table-wrap";
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-label", t.caption?.textContent?.trim() || "Tabla");
     t.replaceWith(wrap);
     wrap.append(t);
   });

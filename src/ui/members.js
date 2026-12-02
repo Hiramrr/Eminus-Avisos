@@ -1,7 +1,7 @@
 import { ago } from "../lib/format.js";
 import { emptyState, errorBox, groupTitle, plural } from "./components.js";
 import { cached, detailCache, snapshot } from "./data.js";
-import { h, icon, toast } from "./dom.js";
+import { h, icon, sr, toast } from "./dom.js";
 import { api } from "./runtime.js";
 import { createSearch } from "./search.js";
 
@@ -64,7 +64,7 @@ function memberCard(member, myEmail) {
       h(
         "span",
         { class: "row-main" },
-        h("span", { class: "row-title" }, me ? h("span", { class: "tag" }, "Tú") : null, member.name),
+        h("span", { class: "row-title" }, me ? [h("span", { class: "tag" }, "Tú"), sr(": ")] : null, member.name),
         member.lastAccess ? h("span", { class: "row-sub" }, `Último acceso: ${ago(member.lastAccess)}`) : null,
       ),
     ),
@@ -92,28 +92,34 @@ export function courseMembers(courseId, onLoaded) {
   const draw = () => {
     const myEmail = (snapshot.data?.profile?.email || "").toLowerCase();
     const matches = members.filter((m) => search.matches(m.name, m.role, m.email));
+    search.announce(matches.length, "integrante encontrado", "integrantes encontrados");
     if (!members.length) return list.replaceChildren(emptyState("course", "Sin integrantes", "Eminus no devolvió integrantes para este curso."));
     if (!matches.length) return list.replaceChildren(emptyState("lens", "Sin resultados", `Nadie coincide con «${search.query}».`));
     list.replaceChildren(
       ...groupByRole(matches).flatMap(([role, items]) => {
         // Para escribirles a todos: Outlook acepta la lista separada por «; ». Tu correo no se incluye.
         const emails = items.map((m) => m.email).filter((email) => email && email.toLowerCase() !== myEmail);
-        const action = emails.length > 1 ? h("button", { class: "text-btn", onclick: () => copy(emails.join("; "), plural(emails.length, "correo copiado", "correos copiados")) }, "Copiar correos") : null;
+        const action = emails.length > 1 ? h("button", { class: "text-btn", "aria-label": `Copiar correos de ${role}`, onclick: () => copy(emails.join("; "), plural(emails.length, "correo copiado", "correos copiados")) }, "Copiar correos") : null;
         return [groupTitle(role, items.length, "", action), h("div", { class: "list members" }, items.map((m) => memberCard(m, myEmail)))];
       }),
     );
   };
 
   const load = () => {
-    pane.replaceChildren(h("div", { class: "skel block" }), h("div", { class: "skel block" }), h("div", { class: "skel block" }));
+    pane.setAttribute("aria-busy", "true");
+    pane.replaceChildren(sr("Cargando integrantes…"), h("div", { class: "skel block", "aria-hidden": "true" }), h("div", { class: "skel block", "aria-hidden": "true" }), h("div", { class: "skel block", "aria-hidden": "true" }));
     loadMembers(courseId)
       .then((result) => {
         members = result;
         onLoaded?.(result);
+        pane.removeAttribute("aria-busy");
         pane.replaceChildren(members.length ? h("div", { class: "tools" }, search.box("Buscar por nombre o correo")) : "", list);
         draw();
       })
-      .catch((error) => pane.replaceChildren(h("div", { style: { "margin-top": "10px" } }, errorBox(error, load))));
+      .catch((error) => {
+        pane.removeAttribute("aria-busy");
+        pane.replaceChildren(h("div", { style: { "margin-top": "10px" } }, errorBox(error, load)));
+      });
   };
   load();
   return [pane];

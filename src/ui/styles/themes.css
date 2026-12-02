@@ -5,6 +5,9 @@
 /* ---------- Océano ---------- */
 
 [data-palette="oceano"] {
+  /* Ícono: igual en claro y oscuro. */
+  --mark-tile: #0f171f;
+  --mark: #8fefd5;
   --bg: #f6fafd;
   --surface: #eaf1f8;
   --surface-2: #dde7f1;
@@ -72,6 +75,9 @@
 /* ---------- Salvia ---------- */
 
 [data-palette="salvia"] {
+  /* Ícono: igual en claro y oscuro. */
+  --mark-tile: #121510;
+  --mark: #f6df86;
   --bg: #f8faf4;
   --surface: #eef2e7;
   --surface-2: #e2e8d9;
@@ -139,6 +145,9 @@
 /* ---------- Sakura ---------- */
 
 [data-palette="sakura"] {
+  /* Ícono: igual en claro y oscuro. */
+  --mark-tile: #1d1416;
+  --mark: #b5efcf;
   --bg: #fff8f9;
   --surface: #fbeef1;
   --surface-2: #f4e1e6;
@@ -206,6 +215,9 @@
 /* ---------- Café ---------- */
 
 [data-palette="cafe"] {
+  /* Ícono: igual en claro y oscuro. */
+  --mark-tile: #19140f;
+  --mark: #f5c98a;
   --bg: #fcf8f4;
   --surface: #f4ece4;
   --surface-2: #ebe0d5;
@@ -273,6 +285,9 @@
 /* ---------- Grafito ---------- */
 
 [data-palette="grafito"] {
+  /* Ícono: igual en claro y oscuro. */
+  --mark-tile: #121214;
+  --mark: #ececf0;
   --bg: #f9f9fa;
   --surface: #efeff2;
   --surface-2: #e4e4e8;

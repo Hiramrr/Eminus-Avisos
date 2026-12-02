@@ -76,3 +76,112 @@ svg {
 .value {
   font-variant-numeric: tabular-nums;
 }
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 20;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.skip-link:focus-visible {
+  width: auto;
+  height: auto;
+  clip-path: none;
+  padding: 8px 14px;
+  border-radius: 14px;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+@media (forced-colors: active) {
+  .hero,
+  .tile,
+  .row,
+  .card,
+  .set-card,
+  .subject,
+  .unit,
+  .unit-in,
+  .member,
+  .mail,
+  .search,
+  .seg,
+  .picks button,
+  .palette,
+  .btn,
+  .notice,
+  .toast,
+  .chip,
+  .tag,
+  .text-input,
+  .field input,
+  .setting select {
+    border: 1px solid ButtonBorder;
+  }
+
+  .tile[aria-selected="true"],
+  .seg button[aria-pressed="true"],
+  .seg button[aria-selected="true"],
+  .picks button[aria-pressed="true"],
+  .palette[aria-pressed="true"] {
+    forced-color-adjust: none;
+    background: Highlight;
+    color: HighlightText;
+    border-color: Highlight;
+  }
+
+  .switch {
+    border: 2px solid ButtonText;
+    background: Canvas;
+  }
+
+  .switch::after {
+    background: ButtonText;
+  }
+
+  .switch:checked {
+    forced-color-adjust: none;
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  .switch:checked::after {
+    background: HighlightText;
+  }
+
+  .meter .done,
+  .meter .stop,
+  .led,
+  .chip .dot,
+  .row.unread::after {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+
+  .meter .rest {
+    forced-color-adjust: none;
+    background: GrayText;
+    opacity: 1;
+  }
+}

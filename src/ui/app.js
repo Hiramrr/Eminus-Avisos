@@ -8,7 +8,7 @@ import { installShapes } from "./course-badge.js";
 import { courseView, renderCourses } from "./courses.js";
 import { dashboardPanelId, footBar, header, hero, tiles } from "./dashboard.js";
 import { replaceSnapshot, snapshot } from "./data.js";
-import { h, toast } from "./dom.js";
+import { announce, h, sr, toast } from "./dom.js";
 import { renderFeed } from "./feed.js";
 import { renderLogin } from "./login.js";
 import { mode, params, send } from "./runtime.js";
@@ -31,38 +31,92 @@ let windowId = null;
 
 chrome.windows?.getCurrent?.().then((w) => (windowId = w.id)).catch(() => {});
 
+const TAB_TITLES = { agenda: "Agenda", feed: "Novedades", courses: "Cursos", content: "Contenido" };
+
+function syncTitle() {
+  if (!snapshot.session) document.title = "Iniciar sesión — Eminus Avisos";
+  else if (stack.length) {
+    const title = stack[stack.length - 1].title;
+    document.title = title ? `${title} — Eminus Avisos` : "Eminus Avisos";
+  } else {
+    document.title = `${TAB_TITLES[tab] || "Agenda"} — Eminus Avisos`;
+  }
+}
+
+function captureFocus() {
+  const el = document.activeElement;
+  if (!el || !root.contains(el)) return null;
+  const selection = el instanceof HTMLInputElement && el.selectionStart != null ? [el.selectionStart, el.selectionEnd] : null;
+  return {
+    id: el.id || null,
+    focusKey: el.dataset?.focusKey || null,
+    navKey: el.dataset?.navKey || null,
+    selection,
+  };
+}
+
+function restoreFocus(saved) {
+  if (!saved) return;
+  const el =
+    (saved.id && document.getElementById(saved.id)) ||
+    (saved.focusKey && root.querySelector(`[data-focus-key="${CSS.escape(saved.focusKey)}"]`)) ||
+    (saved.navKey && root.querySelector(`[data-nav-key="${CSS.escape(saved.navKey)}"]`));
+  if (!el) return;
+  el.focus({ preventScroll: true });
+  if (saved.selection && el.setSelectionRange) el.setSelectionRange(saved.selection[0], saved.selection[1]);
+}
+
 function render() {
   applyTheme();
   const scroll = root.querySelector(".view")?.scrollTop || 0;
-  const focusId = document.activeElement?.id;
+  const savedFocus = captureFocus();
   root.replaceChildren();
 
   if (!snapshot.session) {
     root.append(renderLogin());
+    syncTitle();
     return;
   }
   const top = stack[stack.length - 1];
   if (top) {
     root.append(top.el);
     if (top.dock) root.append(top.dock);
+    syncTitle();
     updateClocks();
     return;
   }
 
-  const view = h("main", { class: "view" }, header({ refresh, openPanel, openSettings, closeEmbed }), h("div", { class: "top-grid" }, hero(openActivity), tiles(tab, selectTab)), tabContent());
+  const skip = h(
+    "a",
+    {
+      class: "skip-link",
+      href: `#${dashboardPanelId}`,
+      onclick: (e) => {
+        e.preventDefault();
+        document.getElementById(dashboardPanelId)?.focus();
+      },
+    },
+    "Saltar al contenido",
+  );
+  const view = h("main", { class: "view" }, skip, header({ refresh: () => refresh(true), openPanel, openSettings, closeEmbed }), h("div", { class: "top-grid" }, hero(openActivity), tiles(tab, selectTab)), tabContent());
   root.append(view, footBar());
   view.scrollTop = scroll;
-  if (focusId) {
-    const el = document.getElementById(focusId);
-    el?.focus();
-    el?.setSelectionRange?.(el.value.length, el.value.length);
-  }
+  restoreFocus(savedFocus);
+  syncTitle();
   updateClocks();
 }
 
 function tabContent() {
-  const body = h("div", { class: "tab-content", id: dashboardPanelId, role: "tabpanel", "aria-labelledby": `tab-${tab}` });
-  if (!snapshot.data) body.append(h("div", { class: "skel block" }), h("div", { class: "skel block" }), h("div", { class: "skel block" }));
+  const loading = !snapshot.data;
+  const body = h("div", {
+    class: "tab-content",
+    id: dashboardPanelId,
+    role: "tabpanel",
+    tabindex: "-1",
+    "aria-labelledby": `tab-${tab}`,
+    "aria-busy": loading ? "true" : null,
+  });
+  if (loading) body.append(sr("Cargando tus pendientes…"), h("div", { class: "skel block", "aria-hidden": "true" }), h("div", { class: "skel block", "aria-hidden": "true" }), h("div", { class: "skel block", "aria-hidden": "true" }));
   else if (tab === "agenda") body.append(...renderAgenda({ search, openActivity, render }));
   else if (tab === "feed") body.append(...renderFeed({ openActivity, openElement }));
   else if (tab === "content") body.append(...renderContent({ search, openElement }));
@@ -79,10 +133,15 @@ function selectTab(id) {
     if (!current) return;
     tab = id;
     search.clear();
-    for (const tile of root.querySelectorAll(".tile")) tile.setAttribute("aria-selected", String(tile.id === `tab-${id}`));
+    for (const tile of root.querySelectorAll(".tile")) {
+      const selected = tile.id === `tab-${id}`;
+      tile.setAttribute("aria-selected", String(selected));
+      tile.tabIndex = selected ? 0 : -1;
+    }
     const next = tabContent();
     current.replaceWith(next);
     document.getElementById(`tab-${id}`).focus({ preventScroll: true });
+    syncTitle();
     updateClocks();
     return next;
   });
@@ -149,12 +208,13 @@ function openSettings(opener) {
   }), opener);
 }
 
-async function refresh() {
+async function refresh(manual = false) {
   if (snapshot.syncing) return;
   snapshot.syncing = true;
   render();
   const res = await send({ type: "sync" });
   if (!res?.ok && res?.message) toast(res.message);
+  else if (manual) announce("Actualizado", "polite");
 }
 
 function openPanel() {
@@ -169,6 +229,26 @@ function closeEmbed() {
   window.parent.postMessage({ emx: "close" }, EMINUS_ORIGIN);
 }
 
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape" || e.defaultPrevented) return;
+  if (document.activeElement?.matches?.('input[type="search"]') && document.activeElement.value) return;
+  if (stack.length) {
+    e.preventDefault();
+    pop();
+  } else if (mode === "embed") {
+    e.preventDefault();
+    closeEmbed();
+  }
+});
+
+if (mode === "embed") {
+  window.addEventListener("message", (e) => {
+    if (e.origin === EMINUS_ORIGIN && e.source === window.parent && e.data?.emx === "focus") {
+      focusHeading(root);
+    }
+  });
+}
+
 async function load() {
   const next = await chrome.storage.local.get(keys);
   if (replaceSnapshot(next)) stack = [];
@@ -176,12 +256,17 @@ async function load() {
 
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== "local" || !keys.some((key) => key in changes)) return;
+  const hadSession = !!snapshot.session;
   await load();
   if (changes.settings) applyTheme();
   const top = stack[stack.length - 1];
   // Las vistas de detalle no se reconstruyen, para no perder lo cargado.
   if (top?.redraw && (changes.data || changes.feed)) top.redraw();
-  if (!top || changes.session) render();
+  if (!snapshot.session && !changes.session && root.querySelector(".login")) return;
+  if (!top || changes.session) {
+    render();
+    if (hadSession !== !!snapshot.session) focusHeading(root);
+  }
 });
 
 async function start() {

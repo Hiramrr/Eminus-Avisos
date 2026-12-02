@@ -3,6 +3,7 @@ import { DAY, grade, roughly } from "./lib/format.js";
 import { APP_PAGE, appURL, COURSE_LIST, EMINUS_ORIGIN, isEminus, WEB } from "./lib/links.js";
 import { countLabel, dueWithinADay, elementRef, unread, upcoming } from "./lib/model.js";
 import { getSettings, withDefaults } from "./lib/settings.js";
+import { customPalettes, drawMark, markColors } from "./lib/themes.js";
 import { identifier, mapLimit, readToken } from "./lib/util.js";
 import { clearCredentials, loadCredentials, saveCredentials } from "./lib/vault.js";
 
@@ -14,6 +15,8 @@ const FEED_LIMIT = 120;
 const ICON = chrome.runtime.getURL("icons/icon128.png");
 const ACCOUNT_KEYS = ["data", "known", "feed", "reminded"];
 const BADGE_INPUTS = ["feed", "data", "status", "settings"];
+// A las páginas de Eminus solo llega el color del tema propio activo, sin nombres.
+const activeCustom = (settings, palette) => customPalettes(settings).filter((p) => p.id === palette).map(({ id, seed }) => ({ id, seed }));
 const FLOAT_INPUTS = ["session", "data", "feed", "settings"];
 const NAV_TTL = 5 * 60_000;
 
@@ -350,11 +353,40 @@ const NOTICES = {
   },
 };
 
+// ---------- Ícono del tema ----------
+
+// El ícono de la barra y el de las notificaciones toman los colores del tema elegido.
+let markKey = "";
+let markURL = ICON;
+
+function paintMark(px, colors) {
+  const ctx = new OffscreenCanvas(px, px).getContext("2d");
+  drawMark(ctx, px, colors);
+  return ctx;
+}
+
+async function refreshIcon() {
+  const colors = markColors(await getSettings());
+  const key = `${colors.tile}${colors.glyph}`;
+  if (key === markKey) return;
+  await chrome.action.setIcon({ imageData: Object.fromEntries([16, 24, 32, 48].map((px) => [px, paintMark(px, colors).getImageData(0, 0, px, px)])) });
+  const bytes = new Uint8Array(await (await paintMark(128, colors).canvas.convertToBlob({ type: "image/png" })).arrayBuffer());
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  markURL = `data:image/png;base64,${btoa(binary)}`;
+  markKey = key;
+}
+
+let iconReady = Promise.resolve();
+const queueIcon = () => (iconReady = iconReady.then(refreshIcon).catch(() => {}));
+queueIcon();
+
 async function notify(target, { title, message, context }) {
+  await iconReady;
   try {
     await chrome.notifications.create(`${target}|${Math.random().toString(36).slice(2, 7)}`, {
       type: "basic",
-      iconUrl: ICON,
+      iconUrl: markURL,
       title,
       message,
       contextMessage: context,
@@ -606,7 +638,7 @@ const handlers = {
 
   async getFloatState() {
     const { session, data, feed, settings, floatSize } = await local.get([...FLOAT_INPUTS, "floatSize"]);
-    const { floating, theme, palette } = withDefaults(settings);
+    const { floating, theme, palette, ...rest } = withDefaults(settings);
     const shown = !!session && floating;
     const showSummary = shown && (!data?.account || session.account === data.account);
     return {
@@ -615,13 +647,14 @@ const handlers = {
       count: showSummary ? unread(feed).length : 0,
       theme,
       palette,
+      customPalettes: activeCustom(rest, palette),
       floatSize,
     };
   },
 
   async getFloatTheme() {
-    const { theme, palette } = await getSettings();
-    return { theme, palette };
+    const settings = await getSettings();
+    return { theme: settings.theme, palette: settings.palette, customPalettes: activeCustom(settings, settings.palette) };
   },
 
   async saveFloatSize({ w, h }) {
@@ -661,7 +694,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 
 chrome.storage.onChanged.addListener((changes, area) => {
   if (area !== "local") return;
-  if (changes.settings) schedule();
+  if (changes.settings) {
+    schedule();
+    queueIcon();
+  }
   if (BADGE_INPUTS.some((key) => key in changes)) refreshBadge();
   if (FLOAT_INPUTS.some((key) => key in changes)) {
     chrome.tabs.query({ url: `${WEB}*` }).then((tabs) => {

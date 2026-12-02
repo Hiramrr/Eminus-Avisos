@@ -8,6 +8,8 @@ export const DEFAULT_SETTINGS = {
   theme: "auto",
   // Paleta de colores (src/lib/themes.js); el modo claro u oscuro lo decide `theme`.
   palette: "lavanda",
+  // Temas propios [{ id, name, seed }]: cada uno sale de un solo color (generatePalette en themes.js).
+  customPalettes: [],
   // Cómo saludar al usuario; vacío usa el nombre de Eminus.
   nickname: "",
 };

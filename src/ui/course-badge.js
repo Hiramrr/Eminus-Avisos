@@ -54,5 +54,5 @@ export function courseLook(courseId) {
 
 export function courseBadge(courseId) {
   const { color, shape } = courseLook(courseId);
-  return h("span", { class: `badge course sh-${shape}`, style: { "--c": color }, svg: "course", title: course(courseId)?.title || "" });
+  return h("span", { class: `badge course sh-${shape}`, style: { "--c": color }, svg: "course", title: course(courseId)?.title || "", "aria-hidden": "true" });
 }

@@ -25,6 +25,10 @@
   background: var(--surface-2);
 }
 
+.unit summary:focus-visible {
+  outline-offset: -2px;
+}
+
 .unit summary .t {
   flex: 1;
   line-height: 1.3;

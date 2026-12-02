@@ -169,6 +169,10 @@
   transition: background var(--motion-effect-fast), color var(--motion-effect-fast);
 }
 
+.mode-seg button:not([aria-pressed="true"]) {
+  color: var(--ink-2);
+}
+
 .mode-seg button:not([aria-pressed="true"]):hover {
   color: var(--ink);
 }
@@ -273,4 +277,173 @@
   font-size: 12.5px;
   font-weight: 600;
   text-align: center;
+}
+
+/* ---------- Temas propios ---------- */
+
+.palette.add:not([aria-pressed="true"]) .pv {
+  place-items: center;
+  min-height: 62px;
+  background: none;
+  box-shadow: none;
+  outline: 2px dashed var(--surface-3);
+  outline-offset: -2px;
+}
+
+.palette.add:not([aria-pressed="true"]) .pv > * {
+  display: none;
+}
+
+.palette.add:not([aria-pressed="true"]) .pv::after {
+  content: "+";
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--ink-3);
+}
+
+.tm-slot:empty {
+  display: none;
+}
+
+.tm-current {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.theme-maker {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 20px;
+  background: var(--bg);
+}
+
+.theme-maker .text-input {
+  background: var(--surface);
+}
+
+.tm-seeds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tm-seed {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: var(--seed);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  transition: transform var(--motion-fast), border-radius var(--motion-fast), box-shadow var(--motion-effect-fast);
+}
+
+.tm-seed:hover {
+  transform: scale(1.1);
+}
+
+.tm-seed[aria-pressed="true"] {
+  border-radius: 11px;
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink);
+}
+
+/* El último círculo abre el selector de color del sistema; al centro muestra el color actual. */
+.tm-any {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: conic-gradient(#f03e3e, #f59f00, #fab005, #74b816, #12b886, #15aabf, #1c7ed6, #7048e8, #ae3ec9, #f03e3e);
+}
+
+.tm-any::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: var(--seed, transparent);
+  box-shadow: 0 0 0 2px #fff;
+  pointer-events: none;
+}
+
+.tm-any input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.tm-any:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tm-hue {
+  appearance: none;
+  width: 100%;
+  height: 28px;
+  margin: 0;
+  border-radius: 14px;
+  background: var(--track);
+  cursor: pointer;
+}
+
+.tm-hue::-webkit-slider-thumb {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.15), 0 1px 4px rgba(0, 0, 0, 0.3);
+}
+
+.tm-hue:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.tm-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tm-gap {
+  flex: 1;
+}
+
+.tm-delete {
+  color: var(--red);
+}
+
+.tm-btn {
+  height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+  font-size: 13.5px;
+  font-weight: 600;
+  background: var(--surface-2);
+  color: var(--ink);
+  transition: border-radius var(--motion-fast), background var(--motion-effect-fast);
+}
+
+.tm-btn:hover {
+  border-radius: 12px;
+  background: var(--surface-3);
+}
+
+.tm-btn.primary {
+  background: var(--lime);
+  color: var(--on-lime);
+}
+
+.tm-btn.primary:hover {
+  background: var(--lime-2);
 }

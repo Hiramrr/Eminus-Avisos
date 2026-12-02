@@ -2,7 +2,7 @@
 (async () => {
   if (window.top !== window || document.getElementById("emx-float")) return;
   const lib = (path) => import(chrome.runtime.getURL(`src/lib/${path}`));
-  const [{ countdown, urgency }, { countLabel }, { appURL }, { addRipples, setMotionTokens }, { setFloatTokens }] = await Promise.all([
+  const [{ countdown, urgency }, { countLabel }, { appURL }, { addRipples, setMotionTokens }, { MARK_PATH, setFloatTokens }] = await Promise.all([
     lib("format.js"),
     lib("model.js"),
     lib("links.js"),
@@ -12,7 +12,6 @@
 
   const PANEL_URL = appURL({ embed: "1" });
   const FONT_URL = chrome.runtime.getURL("src/ui/fonts/GoogleSansFlex.woff2");
-  const ICON_URL = chrome.runtime.getURL("icons/icon128.png");
   const EXTENSION_ORIGIN = chrome.runtime.getURL("").slice(0, -1);
   const DEFAULT_SIZE = { w: 392, h: 596 };
   const MIN = { w: 340, h: 420 };
@@ -80,7 +79,9 @@
   .pill:focus-visible { outline: 3px solid var(--emx-soft); outline-offset: 3px; }
   .pill.only { padding: 0 8px; }
   .pill.open { border-radius: 18px; }
-  .mark { width: 36px; height: 36px; border-radius: 14px; display: block; flex: none; }
+  /* El fondo del ícono es la propia caja: así la figura no se recorta cuando la forma cambia. */
+  .mark { width: 36px; height: 36px; border-radius: 11px; display: block; flex: none; overflow: hidden; background: var(--emx-mark-tile, #1b1420); color: var(--emx-mark, #d5f26a); }
+  .mark svg { display: block; width: 100%; height: 100%; }
   .txt { display: flex; flex-direction: column; gap: 3px; }
   .txt small { font-size: 11px; font-weight: 500; opacity: .7; }
   .txt span { font-weight: 800; font-stretch: 110%; font-size: 16px; }
@@ -94,18 +95,23 @@
     .panel, .panel[hidden], .panel.sizing, .sheet, .panel[hidden] .sheet, .grip, .pill, .mark { transition: none; }
     .motion-ripple { display: none; }
   }
+  @media (forced-colors: active) {
+    .sheet, .pill, .grip, .count { border: 1px solid ButtonBorder; }
+    .pill, .grip { border-width: 2px; border-color: ButtonText; }
+    .count { forced-color-adjust: none; background: Highlight; color: HighlightText; border-color: Highlight; }
+  }
 </style>
 <div class="wrap">
-  <div class="panel" hidden inert role="dialog" aria-label="Eminus Avisos">
+  <div id="emx-panel" class="panel" hidden inert role="dialog" aria-modal="false" aria-label="Eminus Avisos">
     <div class="sheet"></div>
     <div class="edge left" data-dir="w"></div>
     <div class="edge top" data-dir="n"></div>
     <button class="grip" type="button" data-dir="nw">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path class="grow" d="M4 10V4h6M4 4l7 7M20 14v6h-6M20 20l-7-7"/><path class="shrink" d="M10 4v6H4M10 10L3 3M14 20v-6h6M14 14l7 7"/></svg>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true" focusable="false"><path class="grow" d="M4 10V4h6M4 4l7 7M20 14v6h-6M20 20l-7-7"/><path class="shrink" d="M10 4v6H4M10 10L3 3M14 20v-6h6M14 14l7 7"/></svg>
     </button>
   </div>
-  <button class="pill only" type="button" aria-expanded="false" aria-label="Abrir Eminus Avisos">
-    <img class="mark" src="${ICON_URL}" alt="">
+  <button class="pill only" type="button" aria-expanded="false" aria-controls="emx-panel" aria-label="Abrir Eminus Avisos">
+    <span class="mark" aria-hidden="true"><svg viewBox="4 4 120 120" focusable="false"><path fill="currentColor" d="${MARK_PATH}"/></svg></span>
     <span class="txt" hidden></span>
   </button>
 </div>`;
@@ -115,8 +121,17 @@
   const txt = root.querySelector(".txt");
   addRipples(root, ".pill");
   let frame = null;
+  let frameReady = false;
   let state = {};
   const shown = () => !!state.shown;
+
+  function pillLabel(countdownText) {
+    const parts = [];
+    if (state.count) parts.push(`${state.count} ${state.count === 1 ? "aviso pendiente" : "avisos pendientes"}`);
+    if (countdownText) parts.push(`Siguiente entrega en ${countdownText}`);
+    parts.push(panel.hidden ? "Abrir Eminus Avisos" : "Cerrar Eminus Avisos");
+    return parts.join(". ");
+  }
 
   function paint() {
     const now = Date.now();
@@ -125,6 +140,7 @@
     if (count) {
       const c = document.createElement("span");
       c.className = "count";
+      c.setAttribute("aria-hidden", "true");
       c.textContent = countLabel(count);
       pill.append(c);
     }
@@ -138,13 +154,19 @@
       txt.append(big, small);
       pill.classList.remove("only");
       pill.classList.toggle("urgent", urgency(deadline, now) === "high");
-      pill.setAttribute("aria-label", `Siguiente entrega en ${big.textContent}. Abrir Eminus Avisos`);
+      pill.setAttribute("aria-label", pillLabel(big.textContent));
     } else {
       txt.hidden = true;
       pill.classList.add("only");
       pill.classList.remove("urgent");
-      pill.setAttribute("aria-label", "Abrir Eminus Avisos");
+      pill.setAttribute("aria-label", pillLabel(""));
     }
+  }
+
+  function focusFrame() {
+    if (!frame || panel.hidden) return;
+    frame.focus({ preventScroll: true });
+    frame.contentWindow?.postMessage({ emx: "focus" }, EXTENSION_ORIGIN);
   }
 
   function open() {
@@ -153,28 +175,35 @@
       frame.src = PANEL_URL;
       frame.title = "Eminus Avisos";
       frame.allow = "clipboard-write";
+      frame.addEventListener("load", () => {
+        frameReady = true;
+        focusFrame();
+      }, { once: true });
       panel.querySelector(".sheet").append(frame);
     }
     panel.hidden = false;
     panel.inert = false;
     pill.classList.add("open");
     pill.setAttribute("aria-expanded", "true");
+    paint();
+    if (frameReady) focusFrame();
   }
 
-  function close() {
-    const restoreFocus = panel.contains(root.activeElement);
+  function close(forceFocus = false) {
+    const restoreFocus = forceFocus || panel.contains(root.activeElement);
     panel.hidden = true;
     panel.inert = true;
     pill.classList.remove("open");
     pill.setAttribute("aria-expanded", "false");
+    paint();
     if (restoreFocus) pill.focus({ preventScroll: true });
   }
 
   pill.addEventListener("click", () => (panel.hidden ? open() : close()));
-  document.addEventListener("keydown", (e) => e.key === "Escape" && !panel.hidden && close());
+  document.addEventListener("keydown", (e) => e.key === "Escape" && !panel.hidden && close(true));
   document.addEventListener("pointerdown", (e) => !panel.hidden && !e.composedPath().includes(host) && close(), true);
   window.addEventListener("message", (e) => {
-    if (frame && e.origin === EXTENSION_ORIGIN && e.source === frame.contentWindow && e.data?.emx === "close") close();
+    if (frame && e.origin === EXTENSION_ORIGIN && e.source === frame.contentWindow && e.data?.emx === "close") close(true);
   });
 
   // ---------- Cambiar el tamaño ----------

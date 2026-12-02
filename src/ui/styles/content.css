@@ -31,6 +31,11 @@
   background: var(--surface-2);
 }
 
+.subject > summary:focus-visible,
+.unit-in > summary:focus-visible {
+  outline-offset: -2px;
+}
+
 .subject > summary .chev,
 .unit-in > summary .chev {
   flex: none;
@@ -112,6 +117,22 @@
   width: 40px;
   height: 40px;
   border-radius: 14px;
+}
+
+.el-row {
+  position: relative;
+}
+
+.el-row.has-files > .row {
+  padding-right: 57px;
+}
+
+.el-row > .files-btn {
+  position: absolute;
+  right: 8px;
+  top: 50%;
+  translate: 0 -50%;
+  z-index: 1;
 }
 
 .files-btn {

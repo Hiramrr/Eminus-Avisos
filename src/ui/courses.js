@@ -17,6 +17,7 @@ export function renderCourses({ search, openCourse }) {
   const freshEvents = unread(feed());
   const future = upcoming(activities());
   const list = current.filter((c) => search.matches(c.title));
+  search.announce(list.length, "materia encontrada", "materias encontradas");
   const out = [h("div", { class: "tools" }, search.box("Buscar materia"))];
   if (!list.length) return [...out, emptyState("lens", "Sin resultados", `Ninguna materia coincide con «${query}».`)];
   out.push(groupTitle("Cursos actuales", list.length));
@@ -48,19 +49,45 @@ export function renderCourses({ search, openCourse }) {
 export function courseView(courseId, section, { goBack, openActivity, openElement }) {
   const c = course(courseId);
   const order = ["activities", "content", "members"];
+  const panelId = `course-panel-${courseId}`;
   let current = order.includes(section) ? section : "activities";
   let memberCount = null;
-  const pane = h("div", { class: "tab-content" });
-  const select = (next) => {
+  const pane = h("div", { class: "tab-content", id: panelId, role: "tabpanel", tabindex: "-1" });
+  const select = (next, focusTab = false) => {
     const direction = order.indexOf(next) > order.indexOf(current) ? "tab-next" : "tab-back";
     moveView(next === current ? null : direction, pane, () => {
       current = next;
       draw();
+      if (focusTab) tabs[next].focus({ preventScroll: true });
       return pane;
     });
   };
-  const tabs = Object.fromEntries(order.map((id) => [id, h("button", { onclick: () => select(id) })]));
-  const seg = h("div", { class: "seg course-seg" }, order.map((id) => tabs[id]));
+  const onKeyDown = (event) => {
+    const idx = order.indexOf(event.currentTarget.dataset.tab);
+    if (idx < 0) return;
+    let next = -1;
+    if (event.key === "ArrowRight") next = (idx + 1) % order.length;
+    else if (event.key === "ArrowLeft") next = (idx - 1 + order.length) % order.length;
+    else if (event.key === "Home") next = 0;
+    else if (event.key === "End") next = order.length - 1;
+    if (next < 0) return;
+    event.preventDefault();
+    select(order[next], true);
+  };
+  const tabs = Object.fromEntries(
+    order.map((id) => [
+      id,
+      h("button", {
+        id: `course-tab-${courseId}-${id}`,
+        role: "tab",
+        "data-tab": id,
+        "aria-controls": panelId,
+        onclick: () => select(id),
+        onkeydown: onKeyDown,
+      }),
+    ]),
+  );
+  const seg = h("div", { class: "seg course-seg", role: "tablist", "aria-label": "Secciones del curso" }, order.map((id) => tabs[id]));
   const label = (button, text, n) => button.replaceChildren(text, n ? h("span", { class: "n" }, ` · ${n}`) : "");
   const teacherLine = h("p", { class: "d-kicker teacher", hidden: true });
   const showMembers = (members) => {
@@ -74,7 +101,12 @@ export function courseView(courseId, section, { goBack, openActivity, openElemen
     const units = snapshot.data?.content?.[courseId];
     const count = units ? units.reduce((n, u) => n + u.elements.length, 0) : 0;
     const acts = activities().filter((a) => a.courseId === courseId).length;
-    for (const id of order) tabs[id].setAttribute("aria-pressed", String(current === id));
+    for (const id of order) {
+      const selected = current === id;
+      tabs[id].setAttribute("aria-selected", String(selected));
+      tabs[id].tabIndex = selected ? 0 : -1;
+    }
+    pane.setAttribute("aria-labelledby", tabs[current].id);
     label(tabs.activities, "Actividades", acts);
     label(tabs.content, "Contenido", count);
     label(tabs.members, "Integrantes", memberCount);
@@ -85,7 +117,7 @@ export function courseView(courseId, section, { goBack, openActivity, openElemen
   // Se piden al abrir el curso para mostrar al docente y el número de integrantes.
   loadMembers(courseId).then(showMembers, () => {});
   const body = h("div", {}, h("h1", { class: "d-title" }, c?.title || "Curso"), teacherLine, seg, pane);
-  const view = makeView("Cursos", body, { goBack, action: eminusButton({ courseId, unitId: 0 }, "Abrir el curso en Eminus") });
+  const view = makeView("Cursos", body, { goBack, title: c?.title || "Curso", action: eminusButton({ courseId, unitId: 0 }, "Abrir el curso en Eminus") });
   view.redraw = draw;
   draw();
   return view;

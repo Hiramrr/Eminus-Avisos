@@ -53,6 +53,17 @@
     font-size: 14px;
   }
 
+  .top-grid .tile .count {
+    top: 6px;
+    right: 6px;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 7px;
+    border-radius: 16px;
+    font-size: 13.5px;
+    line-height: 32px;
+  }
+
   .list {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));

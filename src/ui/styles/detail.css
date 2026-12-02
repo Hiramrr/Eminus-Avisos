@@ -90,6 +90,7 @@
   background: var(--surface);
 }
 
+.card h2,
 .card h3 {
   margin: 0 0 10px;
   font-size: 14px;
@@ -142,6 +143,7 @@
   margin: 0 0 0.65em;
 }
 
+.rich h3,
 .rich h4,
 .rich h5 {
   margin: 1em 0 0.35em;

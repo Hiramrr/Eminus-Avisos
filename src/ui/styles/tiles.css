@@ -57,27 +57,74 @@
 
 .tile .count {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  min-width: 24px;
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 12px;
-  font-size: 11px;
+  top: 4px;
+  right: 4px;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  border-radius: 13px;
+  font-size: 12px;
   font-weight: 750;
-  line-height: 24px;
+  line-height: 26px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   background: var(--surface-3);
   color: var(--ink);
 }
 
+/* Sobre el mosaico seleccionado, sus colores invertidos: contrastan en cualquier paleta. */
 .tile[aria-selected="true"] .count {
-  background: var(--lime);
+  background: var(--on-lavender);
+  color: var(--lavender);
+}
+
+/* El contador urgente lleva un borde oscuro: el acento pastel casi no contrasta con el mosaico,
+   y así la urgencia tampoco depende solo del color. La máscara de la forma recorta box-shadow y
+   border, por eso el borde es el fondo del contador y el relleno va en ::before, con la misma máscara. */
+.tile .count.hot {
+  isolation: isolate;
+  background: var(--ink);
   color: var(--on-lime);
 }
 
-.tile .count.hot {
+.tile .count.hot::before {
+  content: "";
+  position: absolute;
+  inset: 2.5px;
+  z-index: -1;
+  border-radius: inherit;
   background: var(--lime);
-  color: var(--on-lime);
+  -webkit-mask: inherit;
+  mask: inherit;
+}
+
+/* En el seleccionado, el normal ya es oscuro; con --on-lime el urgente se distingue aunque el acento también sea oscuro (Grafito). */
+.tile[aria-selected="true"] .count.hot {
+  background: var(--on-lime);
+}
+
+@media (forced-colors: active) {
+  .tile .count {
+    forced-color-adjust: none;
+    background: CanvasText;
+    color: Canvas;
+  }
+
+  .tile[aria-selected="true"] .count {
+    background: HighlightText;
+    color: Highlight;
+  }
+
+  .tile .count.hot {
+    background: CanvasText;
+    color: MarkText;
+  }
+
+  .tile[aria-selected="true"] .count.hot {
+    background: HighlightText;
+  }
+
+  .tile .count.hot::before {
+    background: Mark;
+  }
 }

@@ -16,6 +16,8 @@
       box-shadow: 0 8px 24px rgba(20, 8, 30, .28), 0 1px 3px rgba(20, 8, 30, .2); }
   a:hover { transform: translateY(-1px); }
   a:focus-visible { outline: 3px solid var(--emx-soft, #dcc7f4); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) { a:hover { transform: none; } }
+  @media (forced-colors: active) { a { border: 2px solid ButtonText; } }
 </style>
 <a href="${COURSE_LIST}">
   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg>

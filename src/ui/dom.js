@@ -1,5 +1,8 @@
+import { MARK_PATH } from "../lib/themes.js";
+
 export function h(tag, props, ...children) {
   const el = document.createElement(tag);
+  if (tag === "button" && !(props && "type" in props)) el.type = "button";
   for (const [k, v] of Object.entries(props || {})) {
     if (v == null || v === false) continue;
     if (k === "class") el.className = v;
@@ -16,9 +19,11 @@ export function h(tag, props, ...children) {
 }
 
 const svg = (body, size = 20, width = 1.9) =>
-  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
+  `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
 
 const ICONS = {
+  // La figura del ícono de la app; el color de fondo y de la figura los pone el CSS del tema.
+  mark: `<svg viewBox="4 4 120 120" aria-hidden="true" focusable="false"><path fill="currentColor" d="${MARK_PATH}"/></svg>`,
   refresh: svg('<path d="M20 12a8 8 0 1 0-2.34 5.66M20 5v7h-7"/>'),
   gear: svg('<g transform="translate(12 12) scale(.85) translate(-12 -12.8)"><path d="M10.3 3.6a1.8 1.8 0 0 1 3.4 0l.3.9a1.8 1.8 0 0 0 2.4 1l.9-.4a1.8 1.8 0 0 1 2.4 2.4l-.4.9a1.8 1.8 0 0 0 1 2.4l.9.3a1.8 1.8 0 0 1 0 3.4l-.9.3a1.8 1.8 0 0 0-1 2.4l.4.9a1.8 1.8 0 0 1-2.4 2.4l-.9-.4a1.8 1.8 0 0 0-2.4 1l-.3.9a1.8 1.8 0 0 1-3.4 0l-.3-.9a1.8 1.8 0 0 0-2.4-1l-.9.4a1.8 1.8 0 0 1-2.4-2.4l.4-.9a1.8 1.8 0 0 0-1-2.4l-.9-.3a1.8 1.8 0 0 1 0-3.4l.9-.3a1.8 1.8 0 0 0 1-2.4l-.4-.9a1.8 1.8 0 0 1 2.4-2.4l.9.4a1.8 1.8 0 0 0 2.4-1z"/><circle cx="12" cy="12.8" r="3"/></g>', 20, 2.2),
   folder: svg('<path d="M3.5 7.5A2 2 0 0 1 5.5 5.5h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>', 24, 1.7),
@@ -47,9 +52,41 @@ const ICONS = {
 
 export const icon = (name, cls) => h("span", { class: cls, svg: name, "aria-hidden": "true" });
 
+export const sr = (text) => h("span", { class: "sr-only" }, text);
+
+const liveRegions = {};
+let announceTimers = {};
+
+function liveRegion(priority) {
+  if (liveRegions[priority]?.isConnected) return liveRegions[priority];
+  const el = h("div", {
+    class: "sr-only",
+    role: priority === "assertive" ? "alert" : "status",
+    "aria-live": priority,
+    "aria-atomic": "true",
+  });
+  document.body.append(el);
+  liveRegions[priority] = el;
+  return el;
+}
+
+export function announce(text, priority = "polite") {
+  const region = liveRegion(priority);
+  clearTimeout(announceTimers[priority]);
+  region.textContent = "";
+  if (!text) return;
+  announceTimers[priority] = setTimeout(() => {
+    region.textContent = text;
+  }, 20);
+}
+
+let toastTimer;
+
 export function toast(text) {
   document.querySelector(".toast")?.remove();
-  const el = h("div", { class: "toast", role: "status" }, text);
+  clearTimeout(toastTimer);
+  const el = h("div", { class: "toast", "aria-hidden": "true" }, text);
   document.body.append(el);
-  setTimeout(() => el.remove(), 2800);
+  announce(text, "polite");
+  toastTimer = setTimeout(() => el.remove(), 2800);
 }

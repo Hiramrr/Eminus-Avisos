@@ -3,7 +3,7 @@ import { elementRef } from "../lib/model.js";
 import { chip, elementBadge, eminusButton, emptyState, errorBox, groupTitle, makeView, plural, row, skeleton } from "./components.js";
 import { courseBadge, courseLook } from "./course-badge.js";
 import { cached, course, currentCourses, detailCache, markTargetRead, snapshot, unreadRefs } from "./data.js";
-import { h, icon } from "./dom.js";
+import { h, icon, sr } from "./dom.js";
 import { filesList } from "./files.js";
 import { renderRich } from "./richtext.js";
 import { api, openInEminus } from "./runtime.js";
@@ -35,7 +35,7 @@ export function renderContent({ search, openElement }) {
       { class: "subject", open: isOpen || null },
       h(
         "summary",
-        {},
+        { "data-focus-key": `subject:${c.id}` },
         courseBadge(c.id),
         h(
           "span",
@@ -43,7 +43,7 @@ export function renderContent({ search, openElement }) {
           h("span", { class: "row-title" }, c.title),
           h("span", { class: "row-sub" }, snapshot.data?.content?.[c.id] ? (total ? plural(total, "elemento", "elementos") : "Sin contenido publicado") : "Descargando…"),
         ),
-        newCount ? h("span", { class: "tag" }, plural(newCount, "nuevo", "nuevos")) : null,
+        newCount ? h("span", { class: "tag" }, sr(", "), plural(newCount, "nuevo", "nuevos")) : null,
         icon("chev", "chev"),
       ),
     );
@@ -59,7 +59,7 @@ export function renderContent({ search, openElement }) {
       const unit = h(
         "details",
         { class: "unit-in", open: unitOpen || null },
-        h("summary", {}, icon("chev", "chev"), h("span", { class: "t" }, u.title), h("span", { class: "n" }, u.elements.length)),
+        h("summary", { "data-focus-key": `unit:${key}` }, icon("chev", "chev"), h("span", { class: "t" }, u.title), h("span", { class: "n" }, sr(", "), u.elements.length)),
         h("div", { class: "els" }, u.elements.map((el) => contentRow(c.id, u, el, fresh, openElement))),
       );
       unit.addEventListener("toggle", () => {
@@ -71,6 +71,7 @@ export function renderContent({ search, openElement }) {
     details.append(inner);
     sections.append(details);
   }
+  search.announce(shown, "materia con coincidencias", "materias con coincidencias");
   if (!shown) return [...out, emptyState("lens", "Sin resultados", `Nada del contenido coincide con «${query}».`)];
   out.push(groupTitle("Por materia", shown), sections);
   return out;
@@ -99,57 +100,59 @@ function elementRow(courseId, unitId, el, fresh, openElement, { publishedPrefix 
 
 function contentRow(courseId, unit, el, fresh, openElement) {
   const key = elementRef(courseId, el.id);
+  const filesId = `el-files-${courseId}-${el.id}`;
   const { details, elementFiles } = detailCache;
   const wrap = h("div", { class: "el" });
-  const filesButton = el.hasFiles ? h("span", {
+  const filesButton = el.hasFiles ? h("button", {
     class: `ibtn files-btn ${openFiles.has(key) ? "on" : ""}`,
-    role: "button",
-    tabindex: "0",
     title: "Ver archivos para descargar",
     "aria-label": `Archivos de ${el.title}`,
     "aria-expanded": String(openFiles.has(key)),
+    "aria-controls": filesId,
+    "data-focus-key": `files:${key}`,
     svg: "download",
-    onclick: (e) => {
-      e.stopPropagation();
+    onclick: () => {
       openFiles.has(key) ? openFiles.delete(key) : openFiles.add(key);
       drawFiles();
     },
-    onkeydown: (e) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        e.stopPropagation();
-        e.currentTarget.click();
-      }
-    },
   }) : null;
-  const main = elementRow(courseId, unit.id, el, fresh, openElement, { value: filesButton });
-  const filesBox = h("div", { class: "el-files" });
+  const main = elementRow(courseId, unit.id, el, fresh, openElement);
+  const rowBox = h("div", { class: `el-row ${filesButton ? "has-files" : ""}` }, main, filesButton);
+  const filesBox = h("div", { class: "el-files", id: filesId });
   const drawFiles = () => {
     filesButton?.classList.toggle("on", openFiles.has(key));
     filesButton?.setAttribute("aria-expanded", String(openFiles.has(key)));
-    if (!openFiles.has(key)) return filesBox.replaceChildren();
+    if (!openFiles.has(key)) {
+      filesBox.removeAttribute("aria-busy");
+      return filesBox.replaceChildren();
+    }
     const known = elementFiles.get(key);
     if (known) {
+      filesBox.removeAttribute("aria-busy");
       filesBox.replaceChildren(known.length ? filesList(known) : h("p", { class: "muted", style: { margin: "4px 8px" } }, "No se encontraron archivos."));
       return;
     }
-    filesBox.replaceChildren(h("div", { class: "skel w80", style: { margin: "8px" } }));
+    filesBox.setAttribute("aria-busy", "true");
+    filesBox.replaceChildren(sr("Cargando archivos…"), h("div", { class: "skel w80", "aria-hidden": "true", style: { margin: "8px" } }));
     api()
       .then((client) => cached(details, `el:${key}`, () => client.element(courseId, el.id)))
       .then((detail) => {
         elementFiles.set(key, detail.files);
         if (wrap.isConnected) drawFiles();
       })
-      .catch((error) => filesBox.replaceChildren(errorBox(error, drawFiles)));
+      .catch((error) => {
+        filesBox.removeAttribute("aria-busy");
+        filesBox.replaceChildren(errorBox(error, drawFiles));
+      });
   };
-  wrap.append(main, filesBox);
+  wrap.append(rowBox, filesBox);
   drawFiles();
   return wrap;
 }
 
 export function courseContent(courseId, openElement) {
   const units = snapshot.data?.content?.[courseId];
-  if (!units) return [h("p", { class: "foot-note" }, "El contenido se está descargando…")];
+  if (!units) return [h("p", { class: "foot-note", role: "status" }, "El contenido se está descargando…")];
   if (!units.length) return [emptyState("book", "Sin contenido", "El docente aún no publica contenido en este curso.")];
   const fresh = unreadRefs("content");
   return [
@@ -162,7 +165,7 @@ export function courseContent(courseId, openElement) {
         return h(
           "details",
           { class: "unit", open: open || null },
-          h("summary", {}, h("span", { class: "t" }, newCount ? h("span", { class: "tag" }, plural(newCount, "nuevo", "nuevos")) : null, unit.title), h("span", { class: "n" }, unit.elements.length), icon("chev", "chev")),
+          h("summary", {}, h("span", { class: "t" }, newCount ? [h("span", { class: "tag" }, plural(newCount, "nuevo", "nuevos")), sr(": ")] : null, unit.title), h("span", { class: "n" }, sr(", "), unit.elements.length), icon("chev", "chev")),
           h(
             "div",
             { class: "inner" },
@@ -187,17 +190,26 @@ export function elementView(courseId, elementId, unitId, goBack) {
   const title = h("h1", { class: "d-title" }, meta?.title || "Contenido");
   const chips = h("div", { class: "chips" }, chip(c?.title || "Curso", "course", { "--c": courseLook(courseId).color }));
   if (meta?.publishedAt) chips.append(chip(`Publicado ${ago(meta.publishedAt)}`));
-  const content = h("div", {}, h("section", { class: "card" }, skeleton()));
+  const content = h("div", { "aria-busy": "true" }, h("section", { class: "card" }, skeleton("Cargando contenido…")));
   const target = { courseId, unitId: unit?.id || unitId || 0 };
-  const dock = h("div", { class: "dock" }, h("button", { class: "btn", onclick: () => openInEminus(target) }, "Ver en Eminus", icon("arrow")));
-  const view = makeView(c?.title || "Contenido", h("div", {}, unit ? h("p", { class: "d-kicker" }, unit.title) : null, title, chips, content), { dock, goBack, action: eminusButton(target, "Abrir en Eminus") });
+  const dock = h(
+    "div",
+    { class: "dock", role: "region", "aria-label": "Acciones" },
+    h("button", { class: "btn", onclick: () => openInEminus(target) }, "Ver en Eminus", icon("arrow"), sr(" (se abre en una pestaña nueva)")),
+  );
+  const view = makeView(c?.title || "Contenido", h("div", {}, unit ? h("p", { class: "d-kicker" }, unit.title) : null, title, chips, content), { dock, goBack, title: meta?.title || "Contenido", action: eminusButton(target, "Abrir en Eminus") });
 
   const load = async () => {
-    content.replaceChildren(h("section", { class: "card" }, skeleton()));
+    content.setAttribute("aria-busy", "true");
+    content.replaceChildren(h("section", { class: "card" }, skeleton("Cargando contenido…")));
     try {
       const client = await api();
       const el = await cached(details, `el:${ref}`, () => client.element(courseId, elementId));
-      if (el.title) title.textContent = el.title;
+      if (el.title) {
+        title.textContent = el.title;
+        view.title = el.title;
+        if (view.el.isConnected) document.title = `${el.title} — Eminus Avisos`;
+      }
       const cards = [];
       const rich = renderRich(el.description);
       if (rich.childNodes.length) cards.push(h("section", { class: "card" }, rich));
@@ -206,21 +218,30 @@ export function elementView(courseId, elementId, unitId, goBack) {
           h(
             "section",
             { class: "card" },
-            h("h3", {}, el.links.length === 1 ? "Enlace" : "Enlaces"),
+            h("h2", {}, el.links.length === 1 ? "Enlace" : "Enlaces"),
             h(
               "div",
               { class: "items" },
               el.links.map((l) =>
-                h("a", { class: "file", href: l.url, target: "_blank", rel: "noopener noreferrer", title: l.url }, h("span", { class: "badge", svg: "link" }), h("span", { class: "name" }, h("span", {}, l.title), h("small", {}, new URL(l.url).host)), icon("arrow", "dl")),
+                h(
+                  "a",
+                  { class: "file", href: l.url, target: "_blank", rel: "noopener noreferrer", title: l.url },
+                  h("span", { class: "badge", svg: "link", "aria-hidden": "true" }),
+                  h("span", { class: "name" }, h("span", {}, l.title), h("small", {}, new URL(l.url).host)),
+                  icon("arrow", "dl"),
+                  sr(" (se abre en una pestaña nueva)"),
+                ),
               ),
             ),
           ),
         );
       }
-      if (el.files.length) cards.push(h("section", { class: "card" }, h("h3", {}, el.files.length === 1 ? "Archivo" : "Archivos"), filesList(el.files)));
+      if (el.files.length) cards.push(h("section", { class: "card" }, h("h2", {}, el.files.length === 1 ? "Archivo" : "Archivos"), filesList(el.files)));
       if (!cards.length) cards.push(h("section", { class: "card" }, h("p", { class: "muted", style: { margin: "0" } }, "Este elemento no tiene texto, enlaces ni archivos.")));
+      content.removeAttribute("aria-busy");
       content.replaceChildren(...cards);
     } catch (error) {
+      content.removeAttribute("aria-busy");
       content.replaceChildren(h("section", { class: "card" }, errorBox(error, load)));
     }
   };
