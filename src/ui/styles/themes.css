@@ -1,0 +1,346 @@
+/* Paletas de color. Cada una tiene versión clara y oscura; Lavanda (la predeterminada) vive en tokens.css.
+   El atributo data-palette va en <html> y también en las muestras del selector, que así se pintan con sus propios colores.
+   Cada versión oscura define todas las variables de la oscura predeterminada, porque le gana por especificidad. */
+
+/* ---------- Océano ---------- */
+
+[data-palette="oceano"] {
+  --bg: #f6fafd;
+  --surface: #eaf1f8;
+  --surface-2: #dde7f1;
+  --surface-3: #cfdbe8;
+  --ink: #121c26;
+  --ink-2: #3f4c59;
+  --ink-3: #5e6b77;
+  --lime: #8fefd5;
+  --lime-2: #6fe0c3;
+  --on-lime: #00382c;
+  --lavender: #cfe4ff;
+  --lavender-2: #b6d4fb;
+  --on-lavender: #0b2a4a;
+  --tile-off: #e4edf6;
+  --red: #ba1a1a;
+  --amber: #855400;
+  --green: #1f6b4f;
+  --focus: #2f6aa8;
+  --coral: #ffb59f;
+  --coral-2: #ff987a;
+  --on-coral: #3a0b00;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="oceano"],
+  :root:not([data-theme="light"]) [data-palette="oceano"] {
+    --bg: #0f171f;
+    --surface: #18222c;
+    --surface-2: #222e39;
+    --surface-3: #2e3b47;
+    --ink: #e8f0f8;
+    --ink-2: #bac8d6;
+    --ink-3: #8796a5;
+    --lavender: #bcd9ff;
+    --lavender-2: #a3caff;
+    --tile-off: #1f2b36;
+    --red: #ffb4ab;
+    --amber: #f6cd7a;
+    --green: #8ee0b8;
+    --focus: #bcd9ff;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"][data-palette="oceano"],
+:root[data-theme="dark"] [data-palette="oceano"] {
+  --bg: #0f171f;
+  --surface: #18222c;
+  --surface-2: #222e39;
+  --surface-3: #2e3b47;
+  --ink: #e8f0f8;
+  --ink-2: #bac8d6;
+  --ink-3: #8796a5;
+  --lavender: #bcd9ff;
+  --lavender-2: #a3caff;
+  --tile-off: #1f2b36;
+  --red: #ffb4ab;
+  --amber: #f6cd7a;
+  --green: #8ee0b8;
+  --focus: #bcd9ff;
+  color-scheme: dark;
+}
+
+/* ---------- Salvia ---------- */
+
+[data-palette="salvia"] {
+  --bg: #f8faf4;
+  --surface: #eef2e7;
+  --surface-2: #e2e8d9;
+  --surface-3: #d5ddca;
+  --ink: #1a1d16;
+  --ink-2: #454b3f;
+  --ink-3: #656c5d;
+  --lime: #f6df86;
+  --lime-2: #eccf62;
+  --on-lime: #2e2400;
+  --lavender: #d3e8c6;
+  --lavender-2: #bedcad;
+  --on-lavender: #1c3410;
+  --tile-off: #e9eee1;
+  --red: #ba1a1a;
+  --amber: #7d5700;
+  --green: #3b6b1f;
+  --focus: #4c6b3a;
+  --coral: #ffb4a6;
+  --coral-2: #ff9785;
+  --on-coral: #3d0a05;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="salvia"],
+  :root:not([data-theme="light"]) [data-palette="salvia"] {
+    --bg: #121510;
+    --surface: #1c2019;
+    --surface-2: #262b22;
+    --surface-3: #32382d;
+    --ink: #eef2e8;
+    --ink-2: #c3cab9;
+    --ink-3: #8f9787;
+    --lavender: #c4deb4;
+    --lavender-2: #b0d29c;
+    --tile-off: #232820;
+    --red: #ffb4ab;
+    --amber: #f6cd7a;
+    --green: #b9e58a;
+    --focus: #c4deb4;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"][data-palette="salvia"],
+:root[data-theme="dark"] [data-palette="salvia"] {
+  --bg: #121510;
+  --surface: #1c2019;
+  --surface-2: #262b22;
+  --surface-3: #32382d;
+  --ink: #eef2e8;
+  --ink-2: #c3cab9;
+  --ink-3: #8f9787;
+  --lavender: #c4deb4;
+  --lavender-2: #b0d29c;
+  --tile-off: #232820;
+  --red: #ffb4ab;
+  --amber: #f6cd7a;
+  --green: #b9e58a;
+  --focus: #c4deb4;
+  color-scheme: dark;
+}
+
+/* ---------- Sakura ---------- */
+
+[data-palette="sakura"] {
+  --bg: #fff8f9;
+  --surface: #fbeef1;
+  --surface-2: #f4e1e6;
+  --surface-3: #ead3da;
+  --ink: #24171b;
+  --ink-2: #534247;
+  --ink-3: #7d6970;
+  --lime: #b5efcf;
+  --lime-2: #95e3b8;
+  --on-lime: #00391f;
+  --lavender: #ffd9e3;
+  --lavender-2: #fbc2d2;
+  --on-lavender: #4a1325;
+  --tile-off: #f8e8ed;
+  --red: #ba1a1a;
+  --amber: #855400;
+  --green: #2b6c46;
+  --focus: #a2446a;
+  --coral: #ffc796;
+  --coral-2: #ffb070;
+  --on-coral: #3d1b00;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="sakura"],
+  :root:not([data-theme="light"]) [data-palette="sakura"] {
+    --bg: #1d1416;
+    --surface: #291e21;
+    --surface-2: #35282c;
+    --surface-3: #433438;
+    --ink: #f8eaee;
+    --ink-2: #d8c0c7;
+    --ink-3: #a38c93;
+    --lavender: #ffc8d7;
+    --lavender-2: #f9b1c5;
+    --tile-off: #32262a;
+    --red: #ffb4ab;
+    --amber: #f6cd7a;
+    --green: #9fe0b8;
+    --focus: #ffc8d7;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"][data-palette="sakura"],
+:root[data-theme="dark"] [data-palette="sakura"] {
+  --bg: #1d1416;
+  --surface: #291e21;
+  --surface-2: #35282c;
+  --surface-3: #433438;
+  --ink: #f8eaee;
+  --ink-2: #d8c0c7;
+  --ink-3: #a38c93;
+  --lavender: #ffc8d7;
+  --lavender-2: #f9b1c5;
+  --tile-off: #32262a;
+  --red: #ffb4ab;
+  --amber: #f6cd7a;
+  --green: #9fe0b8;
+  --focus: #ffc8d7;
+  color-scheme: dark;
+}
+
+/* ---------- Café ---------- */
+
+[data-palette="cafe"] {
+  --bg: #fcf8f4;
+  --surface: #f4ece4;
+  --surface-2: #ebe0d5;
+  --surface-3: #dfd1c3;
+  --ink: #221a14;
+  --ink-2: #51443a;
+  --ink-3: #72655b;
+  --lime: #f5c98a;
+  --lime-2: #ecb66a;
+  --on-lime: #3a2200;
+  --lavender: #efd8bf;
+  --lavender-2: #e5c6a4;
+  --on-lavender: #3b2410;
+  --tile-off: #f0e7dd;
+  --red: #ba1a1a;
+  --amber: #7d5200;
+  --green: #4a6b1f;
+  --focus: #8a5a33;
+  --coral: #ffb4a6;
+  --coral-2: #ff9785;
+  --on-coral: #3d0a05;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="cafe"],
+  :root:not([data-theme="light"]) [data-palette="cafe"] {
+    --bg: #19140f;
+    --surface: #241d17;
+    --surface-2: #2f2620;
+    --surface-3: #3c3229;
+    --ink: #f5ece3;
+    --ink-2: #d2c3b5;
+    --ink-3: #9c8d80;
+    --lavender: #ecd2b4;
+    --lavender-2: #e2c09a;
+    --tile-off: #2c241d;
+    --red: #ffb4ab;
+    --amber: #f6cd7a;
+    --green: #c5df8a;
+    --focus: #ecd2b4;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"][data-palette="cafe"],
+:root[data-theme="dark"] [data-palette="cafe"] {
+  --bg: #19140f;
+  --surface: #241d17;
+  --surface-2: #2f2620;
+  --surface-3: #3c3229;
+  --ink: #f5ece3;
+  --ink-2: #d2c3b5;
+  --ink-3: #9c8d80;
+  --lavender: #ecd2b4;
+  --lavender-2: #e2c09a;
+  --tile-off: #2c241d;
+  --red: #ffb4ab;
+  --amber: #f6cd7a;
+  --green: #c5df8a;
+  --focus: #ecd2b4;
+  color-scheme: dark;
+}
+
+/* ---------- Grafito ---------- */
+
+[data-palette="grafito"] {
+  --bg: #f9f9fa;
+  --surface: #efeff2;
+  --surface-2: #e4e4e8;
+  --surface-3: #d7d7dd;
+  --ink: #18181b;
+  --ink-2: #46464d;
+  --ink-3: #6b6b74;
+  --lime: #2a2a2f;
+  --lime-2: #45454c;
+  --on-lime: #f4f4f6;
+  --lavender: #dcdce3;
+  --lavender-2: #c9c9d2;
+  --on-lavender: #1b1b20;
+  --tile-off: #ececef;
+  --red: #ba1a1a;
+  --amber: #855400;
+  --green: #2f6b2a;
+  --focus: #3b3b44;
+  --coral: #ffb4a6;
+  --coral-2: #ff9785;
+  --on-coral: #3d0a05;
+  color-scheme: light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"])[data-palette="grafito"],
+  :root:not([data-theme="light"]) [data-palette="grafito"] {
+    --bg: #121214;
+    --surface: #1c1c1f;
+    --surface-2: #26262a;
+    --surface-3: #323237;
+    --ink: #f0f0f3;
+    --ink-2: #c6c6cd;
+    --ink-3: #909099;
+    --lime: #ececf0;
+    --lime-2: #d2d2d9;
+    --on-lime: #17171a;
+    --lavender: #d4d4dc;
+    --lavender-2: #bfbfca;
+    --on-lavender: #1b1b20;
+    --tile-off: #24242a;
+    --red: #ffb4ab;
+    --amber: #f6cd7a;
+    --green: #a8e08f;
+    --focus: #d4d4dc;
+    color-scheme: dark;
+  }
+}
+
+:root[data-theme="dark"][data-palette="grafito"],
+:root[data-theme="dark"] [data-palette="grafito"] {
+  --bg: #121214;
+  --surface: #1c1c1f;
+  --surface-2: #26262a;
+  --surface-3: #323237;
+  --ink: #f0f0f3;
+  --ink-2: #c6c6cd;
+  --ink-3: #909099;
+  --lime: #ececf0;
+  --lime-2: #d2d2d9;
+  --on-lime: #17171a;
+  --lavender: #d4d4dc;
+  --lavender-2: #bfbfca;
+  --on-lavender: #1b1b20;
+  --tile-off: #24242a;
+  --red: #ffb4ab;
+  --amber: #f6cd7a;
+  --green: #a8e08f;
+  --focus: #d4d4dc;
+  color-scheme: dark;
+}

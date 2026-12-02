@@ -1,5 +1,5 @@
 // Cliente mínimo de la API de Eminus. Contratos tomados de Eminus_iOS/docs/api.md.
-import { EMINUS_ORIGIN } from "./links.js";
+import { EMINUS_ORIGIN, isEminus } from "./links.js";
 import { DAY } from "./format.js";
 import { activityRef } from "./model.js";
 import { courseTitle, epoch, flag, identifier, isRow, num, parseDate, pick, readToken, rows, str, titleCase } from "./util.js";
@@ -63,6 +63,8 @@ export async function signIn(username, password) {
       headers: { "Content-Type": "application/json", Accept: "application/json" },
       body: JSON.stringify({ username: username.trim(), password: await sealPassword(password) }),
       credentials: "omit",
+      redirect: "error",
+      cache: "no-store",
     });
   } catch {
     throw new EminusError("network");
@@ -76,9 +78,8 @@ export async function signIn(username, password) {
   const row = isRow(record) ? record : {};
   if (num(row.estadoUsuarioChecar) === 2) throw new EminusError("passwordChange");
   const token = str(row.accessToken);
-  if (!token || /\s/.test(token)) throw new EminusError("invalid");
   const claims = readToken(token);
-  if (claims.exp && claims.exp < Date.now()) throw new EminusError("invalid");
+  if (!claims.account || !claims.exp || claims.exp <= Date.now()) throw new EminusError("invalid");
   return { token, ...claims };
 }
 
@@ -89,6 +90,7 @@ export class Eminus {
 
   async fetch(url, { method = "GET", body } = {}) {
     if (!this.token) throw new EminusError("signedOut");
+    if (!isEminus(url)) throw new EminusError("invalid");
     let res;
     try {
       res = await fetch(url, {
@@ -100,6 +102,8 @@ export class Eminus {
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
         credentials: "omit",
+        redirect: "error",
+        cache: "no-store",
       });
     } catch {
       throw new EminusError("network");
@@ -143,6 +147,20 @@ export class Eminus {
       email: str(row.correo),
       photoURL: mediaURL(row.ruta),
     };
+  }
+
+  // Integrantes del curso (docentes y compañeros), igual que la sección «Integrantes» de Eminus_iOS.
+  async members(courseId) {
+    return rows(await this.legacy(`/Usuario/getIntegrantes/${courseId}`))
+      .map((row, i) => ({
+        id: pick(row, ["idUsuario", "idPersona", "matricula"]) || String(i),
+        name: titleCase([str(row.nombre), str(row.paterno), str(row.materno)].filter(Boolean).join(" ")),
+        role: memberRole(row),
+        email: mailAddress(row.correo),
+        photoURL: mediaURL(row.ruta),
+        lastAccess: parseDate(row.ultimoAcceso),
+      }))
+      .filter((m) => m.name);
   }
 
   async courses() {
@@ -285,8 +303,16 @@ export class Eminus {
     const json = await this.legacy(`/Contenido/getElemento/${courseId}/${elementId}`);
     const row = detailRow(json) || {};
     const links = [];
-    const addLink = (url, title) => {
-      if (/^https?:\/\//i.test(url) && !links.some((l) => l.url === url)) links.push({ url, title: title || url });
+    const addLink = (raw, title) => {
+      if (!/^https?:\/\//i.test(raw)) return;
+      try {
+        const { href, protocol, username, password } = new URL(raw);
+        if ((protocol === "https:" || protocol === "http:") && !username && !password && !links.some((link) => link.url === href)) {
+          links.push({ url: href, title: title || href });
+        }
+      } catch {
+        /* enlace inválido */
+      }
     };
     addLink(pick(row, ["url", "enlace", "link", "liga"]));
     // Videos y archivos incrustados con el editor (Froala) llegan aparte del texto.
@@ -333,8 +359,8 @@ export class Eminus {
   async download(url) {
     const res = await this.fetch(url);
     if (!res.ok) throw new EminusError("http", res.status);
-    if ((res.headers.get("content-type") || "").includes("text/html")) throw new EminusError("invalid");
-    return res.blob();
+    if (/\b(?:text\/html|application\/xhtml\+xml)\b/i.test(res.headers.get("content-type") || "")) throw new EminusError("invalid");
+    return new Blob([await res.blob()], { type: "application/octet-stream" });
   }
 }
 
@@ -356,6 +382,20 @@ function detailRow(json) {
   const content = isRow(json) ? (json.contenido ?? json.data ?? json) : json;
   if (isRow(content)) return content;
   return Array.isArray(content) && isRow(content[0]) ? content[0] : null;
+}
+
+// Perfil 1 es Facilitador (docente); los nombres de perfil cambian de un curso a otro.
+function memberRole(row) {
+  const role = str(row.tipoPerfil).toLowerCase();
+  if (num(row.idTipoPerfil) === 1 || ["facilitador", "facilitadora", "docente", "profesor", "profesora"].includes(role)) return "Docentes";
+  if (["alumno", "alumna", "estudiante"].includes(role)) return "Estudiantes";
+  return role ? titleCase(str(row.tipoPerfil)) : "Sin rol";
+}
+
+// Solo direcciones simples, para que un mailto: no lleve asunto, copias ni otros parámetros.
+function mailAddress(raw) {
+  const email = str(raw);
+  return /^[^\s@?#,;:<>]+@[^\s@?#,;:<>]+$/.test(email) ? email : "";
 }
 
 function mediaURL(raw) {
@@ -419,12 +459,7 @@ function files(row, course, activity, legacyDelivery = false) {
       const path = pick(raw, ["ruta", "rutaArchivo", "url"]).replace(/\\/g, "/");
       if (!path || path.includes("..")) continue;
       const url = path.startsWith("https://") ? path : `${MEDIA_BASE}/${path.replace(/^\/+|\/+$/g, "")}`;
-      try {
-        const parsed = new URL(url);
-        if (parsed.protocol === "https:" && parsed.host === "eminus.uv.mx") add({ name, size, url });
-      } catch {
-        /* ruta inválida */
-      }
+      if (isEminus(url)) add({ name, size, url: new URL(url).href });
     }
   }
   return out;

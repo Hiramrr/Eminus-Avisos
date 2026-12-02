@@ -6,7 +6,8 @@
   font-display: swap;
 }
 
-:root {
+:root,
+[data-palette="lavanda"] {
   --bg: #fcf8fd;
   --surface: #f3ecf6;
   --surface-2: #e9e0ee;
@@ -34,7 +35,8 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
+  :root:not([data-theme="light"]),
+  :root:not([data-theme="light"]) [data-palette="lavanda"] {
     --bg: #1b1420;
     --surface: #271e2d;
     --surface-2: #33283a;
@@ -53,7 +55,8 @@
   }
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root[data-theme="dark"] [data-palette="lavanda"] {
   --bg: #1b1420;
   --surface: #271e2d;
   --surface-2: #33283a;

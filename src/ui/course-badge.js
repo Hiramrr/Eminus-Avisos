@@ -32,6 +32,8 @@ function shapePath({ n, a, sq }) {
   return `M${pts.join("L")}Z`;
 }
 
+// Las formas son máscaras con imágenes data:, así que la CSP del manifest debe incluir «img-src data:»;
+// si la máscara no carga, el navegador oculta el elemento completo.
 export function installShapes() {
   const css = SHAPES.map((shape, i) => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><path d="${shapePath(shape)}"/></svg>`;

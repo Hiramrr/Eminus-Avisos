@@ -23,15 +23,17 @@ Estilo expresivo, como un widget de Android: fondo ciruela (o lavanda muy claro 
 - La pestaña elegida se vuelve píldora, las filas se encogen al pulsarlas y las listas entran con rebote al cambiar de pestaña.
 - Respeta «reducir movimiento» del sistema.
 
+En Ajustes → Apariencia se elige el modo (sistema, claro u oscuro) y una de seis paletas, cada una con versión clara y oscura: Lavanda (la predeterminada), Océano, Salvia, Sakura, Café y Grafito. El botón flotante sobre Eminus usa la misma paleta.
+
 La tipografía es Google Sans Flex con ejes de peso, ancho y redondez, incluida en `src/ui/fonts` (licencia OFL).
 
-El panel flotante de Eminus cambia de tamaño arrastrando la esquina superior izquierda o los bordes. También con las flechas sobre la esquina; doble clic restablece el tamaño. El tamaño se recuerda. A partir de 620 px de ancho (panel ampliado, panel lateral o pestaña), la interfaz pone la tarjeta y los mosaicos lado a lado y muestra las listas en columnas. El popup de la barra no se puede redimensionar porque Chrome no lo permite. Los textos largos se acomodan en varias líneas y nunca se salen de la pantalla.
+El panel flotante de Eminus se amplía con un clic en el botón de la esquina superior izquierda, y otro clic lo regresa a su tamaño normal. También cambia de tamaño arrastrando ese botón o los bordes, o con las flechas sobre el botón. El tamaño se recuerda. A partir de 620 px de ancho (panel ampliado, panel lateral o pestaña), la interfaz pone la tarjeta y los mosaicos lado a lado y muestra las listas en columnas. El popup de la barra no se puede redimensionar porque Chrome no lo permite. Los textos largos se acomodan en varias líneas y nunca se salen de la pantalla.
 
 ## Qué hace
 
 - **Agenda**: la tarjeta lima muestra la siguiente entrega con su reloj en vivo, el avance del plazo y cuántas vencen esta semana. Abajo están las pendientes por fecha (vencidas, hoy, mañana, esta semana, más adelante y sin fecha), con el tiempo que falta en color según la urgencia. Tiene buscador y una vista de entregadas con su nota.
 - **Novedades**: actividades nuevas, contenido nuevo, calificaciones, fechas límite ampliadas y mensajes, foros o exámenes nuevos. Cada una se marca como leída al abrirla.
-- **Cursos**: los cursos actuales con sus pendientes y novedades. Cada curso muestra sus actividades y su contenido por unidades.
+- **Cursos**: los cursos actuales con sus pendientes y novedades. Cada curso muestra a su docente, sus actividades, su contenido por unidades y sus integrantes: docentes y compañeros con su foto, último acceso y correo, con botones para copiarlo o escribir, y para copiar los correos de todo el grupo.
 - **Contenido**: todo el contenido publicado, agrupado por materia y por unidad, en secciones que se colapsan. Tiene un buscador, y el botón ↓ de cada elemento despliega sus archivos para descargarlos ahí mismo.
 - **Dentro de Eminus**: una píldora flotante en la esquina con el tiempo que falta para la siguiente entrega y el número de novedades. Al pulsarla se abre la extensión en un panel flotante sobre la página, que se cierra con ×, Esc o un clic fuera. Se desactiva en Ajustes con «Botón flotante en Eminus».
 - **Abrir en Eminus**: si ya hay una pestaña de Eminus abierta, se usa esa; si no, se abre una nueva. Antes de abrir una actividad, la página elige el curso en Eminus con las mismas llamadas que Tareas-Eminus, precarga `actividad-principal` y luego abre el detalle, donde aparece «Volver a Eminus». Si la web no tiene sesión, la navegación sigue en cuanto inicias sesión.

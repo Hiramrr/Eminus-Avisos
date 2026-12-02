@@ -5,20 +5,17 @@ export const WEB = `${EMINUS_ORIGIN}/eminus4/`;
 export const COURSE_LIST = `${WEB}page/course/list`;
 
 export function isEminus(url) {
-  return String(url || "").startsWith(EMINUS_ORIGIN + "/");
-}
-
-// bridge.js lee `emx` (activity|content), `c`, `a` y `u` (no puede importar este módulo) y los quita de la barra.
-export function eminusURL({ courseId, activityId, unitId } = {}) {
-  if (!courseId) return COURSE_LIST;
-  const query = activityId
-    ? { emx: "activity", c: courseId, a: activityId }
-    : { emx: "content", c: courseId, u: unitId || 0 };
-  return `${COURSE_LIST}?${new URLSearchParams(query)}`;
+  if (typeof url !== "string") return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" && parsed.origin === EMINUS_ORIGIN && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
 }
 
 // app.js lee el modo (`embed`, `panel`, `tab`) y la vista (`view`, `c`, `a`, `e`, `s`).
-const APP_PAGE = "src/ui/app.html";
+export const APP_PAGE = "src/ui/app.html";
 
 export function appURL(params) {
   return chrome.runtime.getURL(APP_PAGE) + "?" + new URLSearchParams(params);

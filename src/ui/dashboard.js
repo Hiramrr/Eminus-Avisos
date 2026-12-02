@@ -2,14 +2,14 @@ import { ago, DAY, dueLabel, greeting, urgency } from "../lib/format.js";
 import { activityRef, countLabel, unread, upcoming } from "../lib/model.js";
 import { bigCountdown, meter } from "./clocks.js";
 import { plural } from "./components.js";
-import { activities, course, feed, pending, snapshot } from "./data.js";
+import { activities, course, feed, pending, settings, snapshot } from "./data.js";
 import { h, icon } from "./dom.js";
 import { mode, openWeb } from "./runtime.js";
 
 export const dashboardPanelId = "dashboard-panel";
 
 export function header({ refresh, openPanel, openSettings, closeEmbed }) {
-  const name = snapshot.data?.profile?.firstName?.split(" ")[0];
+  const name = settings.nickname || firstName();
   return h(
     "header",
     { class: "head" },
@@ -17,7 +17,7 @@ export function header({ refresh, openPanel, openSettings, closeEmbed }) {
       "div",
       { class: "hello" },
       h("small", {}, new Intl.DateTimeFormat("es-MX", { weekday: "long", day: "numeric", month: "long" }).format(new Date())),
-      h("h1", {}, name ? `Hola, ${name}` : greeting()),
+      h("h1", { class: name.length > 10 ? "long" : null, title: name ? `Hola, ${name}` : null }, name ? `Hola, ${name}` : greeting()),
     ),
     h("button", { class: `ibtn ${snapshot.syncing ? "spin" : ""}`, title: "Actualizar ahora", "aria-label": "Actualizar ahora", onclick: refresh, svg: "refresh" }),
     mode === "popup" && chrome.sidePanel
@@ -27,6 +27,8 @@ export function header({ refresh, openPanel, openSettings, closeEmbed }) {
     mode === "embed" ? h("button", { class: "ibtn", title: "Cerrar", "aria-label": "Cerrar", onclick: closeEmbed, svg: "close" }) : null,
   );
 }
+
+export const firstName = () => snapshot.data?.profile?.firstName?.split(" ")[0] || "";
 
 export function hero(openActivity) {
   const now = Date.now();
@@ -55,7 +57,7 @@ export function hero(openActivity) {
     h("div", { class: "hero-top" }, h("span", {}, "Siguiente entrega"), h("span", { class: "go", svg: "arrow" })),
     bigCountdown(next.deadline),
     h("div", { class: "hero-title", title: next.title }, next.title),
-    h("div", { class: "hero-sub" }, `${c?.title || "Curso"} · ${dueLabel(next.deadline)}`),
+    h("div", { class: "hero-sub" }, `${dueLabel(next.deadline)} · ${c?.title || "Curso"}`),
     start ? meter(start, next.deadline) : null,
     start || foot ? h("div", { class: "hero-foot" }, h("span", {}, foot), start ? h("span", { "data-start": start, "data-deadline": next.deadline, "data-fmt": "pct" }) : null) : null,
   );
@@ -104,7 +106,7 @@ export function footBar() {
   return h(
     "footer",
     { class: "foot" },
-    h("div", { class: "state" }, h("span", { class: `led ${led}` }), h("span", {}, text)),
+    h("div", { class: "state" }, h("span", { class: `led ${led}` }), h("span", { title: text }, text)),
     h("button", { onclick: () => openWeb() }, "Abrir Eminus ↗"),
   );
 }

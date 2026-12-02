@@ -18,6 +18,9 @@
     "service_worker": "src/background.js",
     "type": "module"
   },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'; base-uri 'none'; frame-src 'none'; frame-ancestors 'self' https://eminus.uv.mx; form-action 'none'; connect-src https://eminus.uv.mx; img-src 'self' https: data:;"
+  },
   "action": {
     "default_title": "Eminus Avisos",
     "default_popup": "src/ui/app.html",
@@ -75,7 +78,8 @@
         "src/lib/model.js",
         "src/lib/motion.js",
         "src/lib/settings.js",
-        "src/lib/links.js"
+        "src/lib/links.js",
+        "src/lib/themes.js"
       ],
       "matches": [
         "https://eminus.uv.mx/*"

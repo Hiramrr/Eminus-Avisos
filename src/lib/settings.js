@@ -6,6 +6,10 @@ export const DEFAULT_SETTINGS = {
   badge: true,
   floating: true,
   theme: "auto",
+  // Paleta de colores (src/lib/themes.js); el modo claro u oscuro lo decide `theme`.
+  palette: "lavanda",
+  // Cómo saludar al usuario; vacío usa el nombre de Eminus.
+  nickname: "",
 };
 
 export const REMINDER_OPTIONS = [

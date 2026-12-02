@@ -5,12 +5,12 @@ export function emptyState(iconName, title, text) {
   return h("div", { class: "empty" }, h("span", { class: "blob sh-0", svg: iconName }), h("h3", {}, title), text ? h("p", {}, text) : null);
 }
 
-export function row({ badge, title, sub, value, onclick, cls = "", tag, label, navKey }) {
+export function row({ badge, title, sub, meta, value, onclick, cls = "", tag, label, navKey }) {
   return h(
     "button",
     { class: `row ${cls}`, onclick, "aria-label": label || null, "data-nav-key": navKey },
     badge,
-    h("span", { class: "row-main" }, h("span", { class: "row-title", title }, tag ? h("span", { class: "tag" }, tag) : null, title), sub ? h("span", { class: "row-sub" }, sub) : null),
+    h("span", { class: "row-main" }, h("span", { class: "row-title", title }, tag ? h("span", { class: "tag" }, tag) : null, title), sub ? h("span", { class: `row-sub ${meta ? "one" : ""}` }, sub) : null, meta ? h("span", { class: "row-sub" }, meta) : null),
     value,
   );
 }
@@ -26,7 +26,7 @@ export function elementBadge() {
 }
 
 function detailBar(crumb, action, goBack) {
-  return h("header", { class: "d-bar" }, h("button", { class: "ibtn", "aria-label": "Volver", title: "Volver", onclick: goBack, svg: "back" }), h("div", { class: "crumb" }, crumb || ""), action || null);
+  return h("header", { class: "d-bar" }, h("button", { class: "ibtn", "aria-label": "Volver", title: "Volver", onclick: goBack, svg: "back" }), h("div", { class: "crumb", title: crumb || null }, crumb || ""), action || null);
 }
 
 export function makeView(crumb, body, { dock, action, goBack }) {

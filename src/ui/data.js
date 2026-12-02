@@ -13,6 +13,9 @@ export let detailCache = createDetailCache();
 export function replaceSnapshot(next) {
   const accountChanged = !!snapshot.session !== !!next.session || snapshot.session?.account !== next.session?.account;
   if (accountChanged) detailCache = createDetailCache();
+  if (next.session?.account && next.data?.account && next.session.account !== next.data.account) {
+    next = { ...next, data: undefined, feed: undefined };
+  }
   snapshot = next;
   settings = withDefaults(next.settings);
   return accountChanged;

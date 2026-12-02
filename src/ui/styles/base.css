@@ -59,6 +59,10 @@ button {
   outline-offset: 2px;
 }
 
+[tabindex="-1"]:focus {
+  outline: none;
+}
+
 a {
   color: inherit;
 }

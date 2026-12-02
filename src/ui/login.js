@@ -1,9 +1,15 @@
-import { WEB } from "../lib/links.js";
+import { appURL, WEB } from "../lib/links.js";
 import { snapshot } from "./data.js";
 import { h, icon } from "./dom.js";
-import { openWeb, send } from "./runtime.js";
+import { mode, openWeb, send } from "./runtime.js";
 
 export function renderLogin() {
+  if (mode === "embed") {
+    return h("main", { class: "login" }, h("div", { class: "hero" },
+      h("h1", {}, "Conecta tu Eminus"),
+      h("a", { class: "btn dark", href: appURL({ tab: "1" }), target: "_blank", rel: "noopener noreferrer" }, "Abrir acceso de Eminus Avisos", icon("arrow")),
+    ));
+  }
   const error = h("p", { class: "error", hidden: true });
   const user = h("input", { id: "user", type: "text", autocomplete: "username", autocapitalize: "off", spellcheck: "false", placeholder: "zS12345678", required: true });
   const pass = h("input", { id: "pass", type: "password", autocomplete: "current-password", required: true });

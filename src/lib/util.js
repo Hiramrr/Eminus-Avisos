@@ -123,18 +123,18 @@ export function fold(text) {
 }
 
 export function readToken(token) {
-  const parts = String(token || "").split(".");
-  if (parts.length !== 3) return {};
+  if (typeof token !== "string" || token.length > 16_384 || !/^[\w-]+\.[\w-]+\.[\w-]+$/.test(token)) return {};
+  const [, payload] = token.split(".");
   try {
-    let body = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    let body = payload.replace(/-/g, "+").replace(/_/g, "/");
     body += "=".repeat((4 - (body.length % 4)) % 4);
     const bytes = Uint8Array.from(atob(body), (c) => c.charCodeAt(0));
     const claims = JSON.parse(new TextDecoder().decode(bytes));
     const account = ["nameid", "unique_name", "sub", "email", "idPersona", "matricula"]
-      .map((k) => (claims[k] == null ? "" : String(claims[k]).trim()))
+      .map((k) => typeof claims[k] === "boolean" ? "" : str(claims[k]))
       .find((v) => v !== "");
-    const exp = Number(claims.exp) || undefined;
-    return { exp: exp ? exp * 1000 : undefined, account };
+    const exp = Number(claims.exp) * 1000;
+    return { exp: Number.isSafeInteger(exp) && exp > 0 ? exp : undefined, account };
   } catch {
     return {};
   }

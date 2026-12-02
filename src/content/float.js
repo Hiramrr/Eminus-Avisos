@@ -2,25 +2,27 @@
 (async () => {
   if (window.top !== window || document.getElementById("emx-float")) return;
   const lib = (path) => import(chrome.runtime.getURL(`src/lib/${path}`));
-  const [{ countdown, urgency }, { countLabel, unread, upcoming }, { withDefaults }, { appURL }, { addRipples, setMotionTokens }] = await Promise.all([
+  const [{ countdown, urgency }, { countLabel }, { appURL }, { addRipples, setMotionTokens }, { setFloatTokens }] = await Promise.all([
     lib("format.js"),
     lib("model.js"),
-    lib("settings.js"),
     lib("links.js"),
     lib("motion.js"),
+    lib("themes.js"),
   ]);
 
   const PANEL_URL = appURL({ embed: "1" });
   const FONT_URL = chrome.runtime.getURL("src/ui/fonts/GoogleSansFlex.woff2");
   const ICON_URL = chrome.runtime.getURL("icons/icon128.png");
-  const KEYS = ["session", "data", "feed", "settings"];
+  const EXTENSION_ORIGIN = chrome.runtime.getURL("").slice(0, -1);
   const DEFAULT_SIZE = { w: 392, h: 596 };
   const MIN = { w: 340, h: 420 };
+  const BIG_MAX_W = 960;
 
   const host = document.createElement("div");
   host.id = "emx-float";
   host.style.cssText = "all:initial;position:fixed;z-index:2147483646;right:20px;bottom:20px;pointer-events:none;";
   setMotionTokens(host);
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => setFloatTokens(host, state));
   const root = host.attachShadow({ mode: "closed" });
   root.innerHTML = `
 <style>
@@ -34,9 +36,9 @@
   }
   .panel:not([hidden]) :is(.sheet, .edge, .grip) { pointer-events: auto; }
   .sheet {
-    width: 100%; height: 100%; border-radius: 32px; overflow: hidden; background: #1b1420;
+    width: 100%; height: 100%; border-radius: 32px; overflow: hidden; background: var(--emx-sheet);
+    transition: border-radius var(--motion-spatial), background var(--motion-effect-fast);
     box-shadow: 0 18px 50px rgba(20, 8, 30, .35), 0 2px 8px rgba(20, 8, 30, .2);
-    transition: border-radius var(--motion-spatial);
   }
   .panel[hidden] {
     display: block; visibility: hidden; opacity: 0; transform: translate(12px, 24px) scale(.83);
@@ -46,21 +48,24 @@
   .sheet iframe { display: block; width: 100%; height: 100%; border: 0; background: transparent; }
   .panel.resizing iframe { pointer-events: none; }
   .panel.resizing { transition: none; user-select: none; }
+  .panel.sizing { transition: width var(--motion-spatial), height var(--motion-spatial), transform var(--motion-spatial), opacity var(--motion-effect); }
+  .grip .shrink, .grip.big .grow { display: none; }
+  .grip.big .shrink { display: inline; }
   .edge { position: absolute; z-index: 2; }
   .edge.left { left: -5px; top: 28px; bottom: 28px; width: 10px; cursor: ew-resize; }
   .edge.top { top: -5px; left: 28px; right: 28px; height: 10px; cursor: ns-resize; }
   .grip {
     position: absolute; z-index: 3; left: -9px; top: -9px; width: 28px; height: 28px; border-radius: 14px;
-    display: grid; place-items: center; cursor: nwse-resize; color: #cdbfd3; background: rgba(51, 40, 58, .85);
+    display: grid; place-items: center; cursor: nwse-resize; color: var(--emx-soft); background: color-mix(in srgb, var(--emx-on-soft) 85%, transparent);
     opacity: 0; transition: opacity var(--motion-effect-fast), transform var(--motion-fast), border-radius var(--motion-fast);
   }
   .panel:hover .grip, .grip:focus-visible, .panel.resizing .grip { opacity: 1; }
   .grip { box-shadow: 0 2px 8px rgba(20, 8, 30, .3); }
-  .grip:hover, .panel.resizing .grip { transform: scale(1.15); border-radius: 9px; background: #dcc7f4; color: #2b1742; }
-  .grip:focus-visible { outline: 3px solid #dcc7f4; outline-offset: 2px; }
+  .grip:hover, .panel.resizing .grip { transform: scale(1.15); border-radius: 9px; background: var(--emx-soft); color: var(--emx-on-soft); }
+  .grip:focus-visible { outline: 3px solid var(--emx-soft); outline-offset: 2px; }
   .pill {
     all: unset; cursor: pointer; display: flex; align-items: center; gap: 10px; height: 52px; padding: 0 20px 0 8px;
-    border-radius: 26px; background: #d5f26a; color: #1a1f08; font: 600 15px/1 "EMX Sans", system-ui, sans-serif;
+    border-radius: 26px; background: var(--emx-accent); color: var(--emx-on-accent); font: 600 15px/1 "EMX Sans", system-ui, sans-serif;
     font-variant-numeric: tabular-nums; box-shadow: 0 8px 24px rgba(20, 8, 30, .28), 0 1px 3px rgba(20, 8, 30, .2);
     transition: transform var(--motion-fast), border-radius var(--motion-fast), background var(--motion-effect-fast);
     position: relative; white-space: nowrap; pointer-events: auto;
@@ -72,7 +77,7 @@
   .mark { transition: transform var(--motion-fast), border-radius var(--motion-fast); }
   .pill:hover .mark { transform: rotate(-12deg); border-radius: 50%; }
   .pill.open .mark { transform: scale(.9); border-radius: 50%; }
-  .pill:focus-visible { outline: 3px solid #dcc7f4; outline-offset: 3px; }
+  .pill:focus-visible { outline: 3px solid var(--emx-soft); outline-offset: 3px; }
   .pill.only { padding: 0 8px; }
   .pill.open { border-radius: 18px; }
   .mark { width: 36px; height: 36px; border-radius: 14px; display: block; flex: none; }
@@ -81,12 +86,12 @@
   .txt span { font-weight: 800; font-stretch: 110%; font-size: 16px; }
   .count {
     position: absolute; top: -6px; right: -4px; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 11px;
-    background: #2b1742; color: #dcc7f4; font: 700 12px/22px "EMX Sans", system-ui, sans-serif; text-align: center;
-    box-shadow: 0 0 0 2px #d5f26a;
+    background: var(--emx-on-soft); color: var(--emx-soft); font: 700 12px/22px "EMX Sans", system-ui, sans-serif; text-align: center;
+    box-shadow: 0 0 0 2px var(--emx-accent);
   }
   @media (max-width: 480px) { .panel { width: calc(100vw - 24px); } }
   @media (prefers-reduced-motion: reduce) {
-    .panel, .panel[hidden], .sheet, .panel[hidden] .sheet, .grip, .pill, .mark { transition: none; }
+    .panel, .panel[hidden], .panel.sizing, .sheet, .panel[hidden] .sheet, .grip, .pill, .mark { transition: none; }
     .motion-ripple { display: none; }
   }
 </style>
@@ -95,8 +100,8 @@
     <div class="sheet"></div>
     <div class="edge left" data-dir="w"></div>
     <div class="edge top" data-dir="n"></div>
-    <button class="grip" type="button" data-dir="nw" aria-label="Cambiar tamaño del panel. Arrastra, o usa las flechas; doble clic restablece" title="Arrastra para cambiar el tamaño · doble clic restablece">
-      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M4 10V4h6M4 4l7 7M20 14v6h-6M20 20l-7-7"/></svg>
+    <button class="grip" type="button" data-dir="nw">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path class="grow" d="M4 10V4h6M4 4l7 7M20 14v6h-6M20 20l-7-7"/><path class="shrink" d="M10 4v6H4M10 10L3 3M14 20v-6h6M14 14l7 7"/></svg>
     </button>
   </div>
   <button class="pill only" type="button" aria-expanded="false" aria-label="Abrir Eminus Avisos">
@@ -111,12 +116,11 @@
   addRipples(root, ".pill");
   let frame = null;
   let state = {};
-  const shown = () => !!state.session && withDefaults(state.settings).floating;
+  const shown = () => !!state.shown;
 
   function paint() {
     const now = Date.now();
-    const [next] = upcoming(state.data?.activities, now);
-    const count = unread(state.feed).length;
+    const { count, deadline } = state;
     pill.querySelector(".count")?.remove();
     if (count) {
       const c = document.createElement("span");
@@ -124,17 +128,16 @@
       c.textContent = countLabel(count);
       pill.append(c);
     }
-    if (next) {
-      const left = next.deadline - now;
+    if (deadline > now) {
       txt.hidden = false;
       txt.replaceChildren();
       const big = document.createElement("span");
-      big.textContent = countdown(next.deadline, now);
+      big.textContent = countdown(deadline, now);
       const small = document.createElement("small");
       small.textContent = "siguiente entrega";
       txt.append(big, small);
       pill.classList.remove("only");
-      pill.classList.toggle("urgent", urgency(next.deadline, now) === "high");
+      pill.classList.toggle("urgent", urgency(deadline, now) === "high");
       pill.setAttribute("aria-label", `Siguiente entrega en ${big.textContent}. Abrir Eminus Avisos`);
     } else {
       txt.hidden = true;
@@ -171,23 +174,38 @@
   document.addEventListener("keydown", (e) => e.key === "Escape" && !panel.hidden && close());
   document.addEventListener("pointerdown", (e) => !panel.hidden && !e.composedPath().includes(host) && close(), true);
   window.addEventListener("message", (e) => {
-    if (frame && e.source === frame.contentWindow && e.data?.emx === "close") close();
+    if (frame && e.origin === EXTENSION_ORIGIN && e.source === frame.contentWindow && e.data?.emx === "close") close();
   });
 
   // ---------- Cambiar el tamaño ----------
+  const grip = panel.querySelector(".grip");
   let size = { ...DEFAULT_SIZE };
+  let dragged = false;
   const clamp = ({ w, h }) => ({
     w: Math.round(Math.min(Math.max(w, MIN.w), window.innerWidth - 40)),
     h: Math.round(Math.min(Math.max(h, MIN.h), window.innerHeight - 100)),
   });
+  // Tamaño ampliado: tan grande como deja la ventana, con la interfaz en columnas.
+  const bigSize = () => clamp({ w: BIG_MAX_W, h: Infinity });
+  const isBig = () => {
+    const big = bigSize();
+    const normal = clamp(DEFAULT_SIZE);
+    if (big.w === normal.w && big.h === normal.h) return false; // la ventana no deja ampliar
+    return size.w >= big.w - 2 && size.h >= big.h - 2;
+  };
   function applySize(next, save) {
     size = clamp(next);
     panel.style.width = size.w + "px";
     panel.style.height = size.h + "px";
-    if (save) chrome.storage.local.set({ floatSize: size }).catch(() => {});
+    const big = isBig();
+    grip.classList.toggle("big", big);
+    const label = big ? "Restablecer el tamaño del panel" : "Ampliar el panel";
+    grip.setAttribute("aria-label", `${label}. También puedes arrastrar o usar las flechas para cambiar el tamaño`);
+    grip.title = `${label} · arrastra para ajustar el tamaño`;
+    if (save) chrome.runtime.sendMessage({ type: "saveFloatSize", ...size }).catch(() => {});
   }
-  chrome.storage.local.get("floatSize").then(({ floatSize }) => floatSize && applySize(floatSize)).catch(() => {});
-  window.addEventListener("resize", () => applySize(size));
+  applySize(size);
+  window.addEventListener("resize", () => applySize(grip.classList.contains("big") ? bigSize() : size));
 
   for (const handle of panel.querySelectorAll("[data-dir]")) {
     handle.addEventListener("pointerdown", (e) => {
@@ -196,24 +214,38 @@
       const dir = handle.dataset.dir;
       const start = { x: e.clientX, y: e.clientY, ...size };
       handle.setPointerCapture(e.pointerId);
-      panel.classList.add("resizing");
-      const move = (ev) =>
+      dragged = false;
+      const move = (ev) => {
+        if (!dragged && Math.hypot(ev.clientX - start.x, ev.clientY - start.y) < 4) return;
+        dragged = true;
+        panel.classList.add("resizing");
         applySize({
           w: dir.includes("w") ? start.w + (start.x - ev.clientX) : start.w,
           h: dir.includes("n") ? start.h + (start.y - ev.clientY) : start.h,
         });
+      };
       const up = () => {
         panel.classList.remove("resizing");
         handle.removeEventListener("pointermove", move);
-        applySize(size, true);
+        if (dragged) applySize(size, true);
       };
       handle.addEventListener("pointermove", move);
       handle.addEventListener("pointerup", up, { once: true });
       handle.addEventListener("pointercancel", up, { once: true });
     });
   }
-  const grip = panel.querySelector(".grip");
-  grip.addEventListener("dblclick", () => applySize(DEFAULT_SIZE, true));
+  let sizingTimer;
+  // Un clic (o Enter) alterna entre el tamaño normal y el ampliado; tras arrastrar, el clic se ignora.
+  grip.addEventListener("click", (e) => {
+    if (dragged && e.detail) {
+      dragged = false;
+      return;
+    }
+    panel.classList.add("sizing");
+    clearTimeout(sizingTimer);
+    sizingTimer = setTimeout(() => panel.classList.remove("sizing"), 450);
+    applySize(isBig() ? DEFAULT_SIZE : bigSize(), true);
+  });
   grip.addEventListener("keydown", (e) => {
     const step = e.shiftKey ? 60 : 20;
     const delta = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] }[e.key];
@@ -222,12 +254,20 @@
     applySize({ w: size.w + delta[0], h: size.h + delta[1] }, true);
   });
 
+  let loadedSize = false;
   async function load() {
     try {
-      state = await chrome.storage.local.get(KEYS);
+      const next = await chrome.runtime.sendMessage({ type: "getFloatState" });
+      if (typeof next?.shown !== "boolean") return;
+      state = next;
     } catch {
       return; // la extensión se recargó
     }
+    if (!loadedSize) {
+      loadedSize = true;
+      if (state.floatSize) applySize(state.floatSize);
+    }
+    setFloatTokens(host, state);
     if (shown() && !host.isConnected) (document.body || document.documentElement).append(host);
     if (!shown() && host.isConnected) {
       close();
@@ -236,13 +276,13 @@
     paint();
   }
 
-  chrome.storage.onChanged.addListener((changes, area) => {
-    if (area === "local" && KEYS.some((key) => key in changes)) load();
+  chrome.runtime.onMessage.addListener((msg, sender) => {
+    if (sender.id === chrome.runtime.id && msg?.type === "floatChanged") load();
   });
   // Eminus es una SPA: si su código reemplaza el body, se vuelve a colocar el botón.
   new MutationObserver(() => {
     if (shown() && !host.isConnected) document.body?.append(host);
   }).observe(document.documentElement, { childList: true });
-  setInterval(paint, 30_000);
+  setInterval(load, 30_000);
   load();
 })();

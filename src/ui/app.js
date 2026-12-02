@@ -1,5 +1,6 @@
 import { EMINUS_ORIGIN } from "../lib/links.js";
 import { addRipples, setMotionTokens } from "../lib/motion.js";
+import { identifier } from "../lib/util.js";
 import { activityView, renderAgenda } from "./agenda.js";
 import { tickClocks } from "./clocks.js";
 import { elementView, renderContent } from "./content.js";
@@ -176,6 +177,7 @@ async function load() {
 chrome.storage.onChanged.addListener(async (changes, area) => {
   if (area !== "local" || !keys.some((key) => key in changes)) return;
   await load();
+  if (changes.settings) applyTheme();
   const top = stack[stack.length - 1];
   // Las vistas de detalle no se reconstruyen, para no perder lo cargado.
   if (top?.redraw && (changes.data || changes.feed)) top.redraw();
@@ -191,10 +193,13 @@ async function start() {
   if (snapshot.session && (!snapshot.data?.syncedAt || Date.now() - snapshot.data.syncedAt > 5 * 60_000) && !snapshot.syncing) refresh();
 
   // Enlaces desde los avisos: ?view=activity&c=…&a=…
+  if (mode === "embed") return;
   const view = params.get("view");
-  const c = params.get("c");
-  if (view === "activity" && c && params.get("a")) openActivity(c, params.get("a"));
-  else if (view === "element" && c && params.get("e")) openElement(c, params.get("e"));
+  const c = identifier(params.get("c"));
+  const a = identifier(params.get("a"));
+  const e = identifier(params.get("e"));
+  if (view === "activity" && c && a) openActivity(c, a);
+  else if (view === "element" && c && e) openElement(c, e);
   else if (view === "course" && c) openCourse(c, params.get("s") || "activities");
   else if (view === "settings") openSettings();
   else if (view === "feed" || view === "courses" || view === "content") {

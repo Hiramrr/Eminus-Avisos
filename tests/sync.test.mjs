@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
+import { Eminus } from "../src/lib/api.js";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -9,6 +10,8 @@ const NOW = Date.UTC(2026, 5, 15, 16);
 const epoch = (ms) => ms / 1000;
 const eminus = "https://eminus.uv.mx";
 const extension = "chrome-extension://x/";
+const appSender = { id: "x", origin: extension.slice(0, -1), url: extension + "src/ui/app.html" };
+const webSender = { id: "x", origin: eminus, url: eminus + "/eminus4/x", frameId: 0, tab: { id: 9 } };
 const jwt = (nameid) =>
   "h." + Buffer.from(JSON.stringify({ exp: epoch(NOW + 2 * HOUR), nameid })).toString("base64url") + ".s";
 
@@ -49,6 +52,7 @@ async function within(promise, label) {
 
 async function worker(t, { storage = {}, fetch = () => new Response(null, { status: 404 }) } = {}) {
   const store = structuredClone(storage);
+  const pending = {};
   const events = new EventEmitter();
   const listeners = {};
   const listen = (name) => ({ addListener: (fn) => { listeners[name] = fn; } });
@@ -58,6 +62,7 @@ async function worker(t, { storage = {}, fetch = () => new Response(null, { stat
   const createdTabs = [];
   const updatedTabs = [];
   const openTabs = [];
+  let accessLevel;
   let now = NOW;
 
   async function observe(name, matches, label = name) {
@@ -78,9 +83,10 @@ async function worker(t, { storage = {}, fetch = () => new Response(null, { stat
   }
 
   globalThis.chrome = {
-    runtime: { getURL: (path) => extension + path, onMessage: listen("message"), onInstalled: listen("install"), onStartup: listen("startup") },
+    runtime: { id: "x", getURL: (path) => extension + path, onMessage: listen("message"), onInstalled: listen("install"), onStartup: listen("startup") },
     storage: {
       local: {
+        async setAccessLevel(options) { accessLevel = options.accessLevel; },
         async get(keys) {
           const selected = Array.isArray(keys) ? keys : [keys];
           return structuredClone(Object.fromEntries(selected.filter((key) => key in store).map((key) => [key, store[key]])));
@@ -102,6 +108,11 @@ async function worker(t, { storage = {}, fetch = () => new Response(null, { stat
           changed(changes);
         },
       },
+      session: {
+        async get(key) { return structuredClone({ [key]: pending[key] }); },
+        async set(values) { Object.assign(pending, structuredClone(values)); },
+        async remove(key) { delete pending[key]; },
+      },
       onChanged: listen("changed"),
     },
     alarms: {
@@ -115,16 +126,24 @@ async function worker(t, { storage = {}, fetch = () => new Response(null, { stat
     notifications: {
       create: async (id, options) => { notes.push({ id, ...options }); },
       onClicked: listen("click"),
-      clear: async () => true,
+      getAll: async () => Object.fromEntries(notes.map(({ id }) => [id, true])),
+      async clear(id) {
+        const i = notes.findIndex((note) => note.id === id);
+        if (i !== -1) notes.splice(i, 1);
+        return i !== -1;
+      },
     },
     action: {
       setBadgeText: async ({ text }) => { events.emit("badge", text); },
       setBadgeBackgroundColor: async () => {},
     },
     tabs: {
-      create: async (options) => { createdTabs.push(options); },
+      create: async (options) => { createdTabs.push(options); return { id: 100 + createdTabs.length, windowId: 1 }; },
+      get: async (id) => openTabs.find((tab) => tab.id === id),
       query: async (query) => openTabs.filter((tab) => query.active ? tab.active : tab.url.startsWith(eminus + "/")),
       update: async (id, options) => { updatedTabs.push({ id, ...options }); },
+      sendMessage: async () => {},
+      onRemoved: listen("removeTab"),
     },
     windows: { update: async () => {} },
   };
@@ -134,11 +153,11 @@ async function worker(t, { storage = {}, fetch = () => new Response(null, { stat
   await import(`../src/background.js?scenario=${++scenario}`);
 
   return {
-    store, notes, writes, createdTabs, updatedTabs, openTabs, observe,
+    store, notes, writes, createdTabs, updatedTabs, openTabs, observe, accessLevel,
     setTime: (value) => { now = value; },
     setStorage: chrome.storage.local.set,
-    call: (message) => within(new Promise((resolve) => {
-      listeners.message(message, { url: eminus + "/eminus4/x" }, resolve);
+    call: (message, sender = message.type === "webToken" ? webSender : appSender) => within(new Promise((resolve) => {
+      listeners.message(message, sender, resolve);
     }), `${message.type} reply`),
     install: () => listeners.install({ reason: "update" }),
     alarm: (name) => listeners.alarm({ name }),
@@ -258,6 +277,7 @@ test("switching accounts during a pull discards old results and syncs the new ac
   const w = await worker(t, {
     storage: { session: old, data: { account: old.account } },
     async fetch(url, { headers }) {
+      if (url.endsWith("/getUsuario")) return Response.json({ nombre: "Hiram" });
       if (!url.endsWith("/getAllCourses")) return Response.json([]);
       if (headers.Authorization === `Bearer ${old.token}`) {
         started.resolve();
@@ -291,6 +311,133 @@ test("switching accounts during a pull discards old results and syncs the new ac
     "la respuesta pendiente de la cuenta anterior no vuelve al caché");
 });
 
+test("content scripts can read only the floating button settings and summary", async (t) => {
+  const deadline = NOW + HOUR;
+  const w = await worker(t, {
+    storage: {
+      session: session("zs1"),
+      data: { profile: { email: "alumno@example.test" }, activities: [{ title: "Privada", deadline }] },
+      feed: [{ title: "Privada" }],
+      settings: { nickname: "Privado", theme: "dark", palette: "cafe" },
+      floatSize: { w: 400, h: 500 },
+    },
+  });
+  assert.equal(w.accessLevel, "TRUSTED_CONTEXTS");
+  for (const type of ["token", "login", "logout", "sync", "navigate", "openInEminus", "markRead"]) {
+    assert.deepEqual(await w.call({ type }, webSender), { ok: false });
+  }
+  assert.deepEqual(await w.call({ type: "getFloatState" }, webSender), {
+    shown: true, deadline, count: 1, theme: "dark", palette: "cafe", floatSize: { w: 400, h: 500 },
+  });
+  assert.deepEqual(await w.call({ type: "getFloatState" }, { ...webSender, frameId: 1 }), { ok: false });
+  const detail = { ...webSender, url: eminus + "/aplicativoEminus/actividad-detalle/4" };
+  assert.deepEqual(await w.call({ type: "getFloatState" }, detail), { ok: false });
+  assert.deepEqual(await w.call({ type: "getFloatTheme" }, detail), { theme: "dark", palette: "cafe" });
+  assert.deepEqual(await w.call({ type: "login" }, { ...appSender, frameId: 1 }), { ok: false });
+  assert.deepEqual(await w.call({ type: "token" }), { token: jwt("zs1") });
+});
+
+test("the existing session and cache survive a web token rejected by Eminus", async (t) => {
+  const old = session("zs1");
+  const data = { account: old.account };
+  const w = await worker(t, {
+    storage: { session: old, data },
+    fetch(url) {
+      assert.equal(url, eminus + "/eminusapi/api/Usuario/getUsuario");
+      return new Response(null, { status: 401 });
+    },
+  });
+  const answer = await w.call({ type: "webToken", token: jwt("zs2") });
+  assert.equal(answer.kind, "signedOut");
+  assert.deepEqual(w.store.session, old);
+  assert.deepEqual(w.store.data, data);
+});
+
+test("sync replaces saved data that belongs to another account", async (t) => {
+  const w = await worker(t, {
+    storage: {
+      session: session("zs2"),
+      data: { account: "zs1", profile: { firstName: "Cuenta anterior" }, profileAt: NOW },
+      feed: [{ title: "Aviso anterior" }],
+    },
+    fetch: courseAPI(),
+  });
+  assert.equal((await w.call({ type: "getFloatState" }, webSender)).count, 0);
+  assert.deepEqual(await w.call({ type: "sync" }), { ok: true });
+  assert.equal(w.store.data.account, "zs2");
+  assert.equal(w.store.data.profile.firstName, "Hiram");
+  assert.deepEqual(w.store.feed, []);
+});
+
+test("signing out during sync removes existing notices and discards pending account data", async (t) => {
+  const old = session("zs1");
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const w = await worker(t, {
+    storage: { session: old, data: { account: old.account } },
+    fetch(url) {
+      if (!url.endsWith("/getAllCourses")) return Response.json([]);
+      started.resolve();
+      return pending.promise;
+    },
+  });
+  await chrome.notifications.create("old", { message: "Aviso anterior" });
+  const pull = w.call({ type: "sync" });
+  try {
+    await within(started.promise, "the pending sync");
+    assert.deepEqual(await w.call({ type: "logout" }), { ok: true });
+  } finally {
+    pending.resolve(courseResponse());
+    await pull;
+  }
+  assert.deepEqual(w.store, { syncing: false, status: { state: "signedOut" } });
+  assert.deepEqual(w.notes, []);
+});
+
+test("a sign-in response finishing after logout cannot recreate the session", async (t) => {
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const w = await worker(t, {
+    fetch(url, options) {
+      assert.equal(url, eminus + "/eminusapi/api/auth");
+      assert.equal(options.redirect, "error");
+      assert.equal(options.cache, "no-store");
+      started.resolve();
+      return pending.promise;
+    },
+  });
+  const login = w.call({ type: "login", username: "alumno", password: "ejemplo" });
+  try {
+    await within(started.promise, "the pending sign-in");
+    await w.call({ type: "logout" });
+  } finally {
+    pending.resolve(Response.json({ accessToken: jwt("zs1") }));
+    assert.deepEqual(await login, { ok: false });
+  }
+  assert.equal(w.store.session, undefined);
+});
+
+test("authenticated downloads require Eminus HTTPS and reject redirects and HTML", async (t) => {
+  const url = eminus + "/eminusapi/archivo";
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", (target, options) => {
+    calls += 1;
+    assert.equal(target, url);
+    assert.equal(options.redirect, "error");
+    assert.equal(options.cache, "no-store");
+    return calls === 1
+      ? new Response("Página de acceso", { headers: { "Content-Type": "Text/HTML" } })
+      : new Response("archivo", { headers: { "Content-Type": "text/plain" } });
+  });
+  const api = new Eminus("token-de-prueba");
+  await assert.rejects(api.download("https://example.test/archivo"), { kind: "invalid" });
+  await assert.rejects(api.download(url), { kind: "invalid" });
+  const blob = await api.download(url);
+  assert.equal(blob.type, "application/octet-stream");
+  assert.equal(await blob.text(), "archivo");
+  assert.equal(calls, 2);
+});
+
 test("writing settings directly to local storage reschedules the sync alarm", async (t) => {
   const w = await worker(t, { storage: { settings: { syncMinutes: 15 } } });
   const [initial] = await Promise.all([
@@ -320,7 +467,19 @@ for (const [kind, module] of [["activity", 5], ["content", 1]]) {
         return new Response(null, { status: 204 });
       },
     });
-    assert.deepEqual(await w.call({ type: "enterCourse", token: jwt("zs1"), kind, courseId: "7" }), { ok: true });
+    if (kind === "activity") w.openTabs.push({ ...webSender.tab, url: webSender.url, active: true, windowId: 1 });
+    const action = kind === "activity" ? { activityId: "4" } : { unitId: "5" };
+    assert.deepEqual(await w.call({ type: "openInEminus", courseId: "7", ...action }), { ok: true });
+    assert.deepEqual(w.createdTabs, kind === "content" ? [{ url: "about:blank" }] : []);
+    const [{ id, url }] = w.updatedTabs;
+    const sender = { ...webSender, url, tab: { id } };
+    const nonce = new URL(url).searchParams.get("emx");
+    const request = { type: "enterCourse", token: jwt("zs1"), nonce };
+    assert.deepEqual(await w.call(request, { ...webSender, tab: { id: 8 } }), { ok: false });
+    assert.deepEqual(await w.call(request, sender), {
+      ok: true, target: { kind, c: "7", a: action.activityId, u: action.unitId || "0" },
+    });
+    assert.deepEqual(await w.call(request, sender), { ok: false });
     const api = eminus + "/eminusapi/api";
     assert.deepEqual(requests, [
       [api + "/global/accesoModulo", "PUT", { idModulo: module, idCurso: 7 }],

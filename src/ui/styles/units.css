@@ -28,6 +28,7 @@
 .unit summary .t {
   flex: 1;
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .unit summary .n {

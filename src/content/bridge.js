@@ -1,34 +1,20 @@
 // Corre en eminus.uv.mx/eminus4 desde el inicio de la carga. Dos tareas:
 // 1. Pasar a la extensión el token de la sesión web, para no pedir la contraseña.
-// 2. Terminar la navegación que pidió la extensión (?emx=activity|content&c=…&a=…&u=…).
+// 2. Terminar la navegación que pidió la extensión.
 //    Repite el flujo que Tareas-Eminus ya usa con el Eminus real: elegir el curso, precargar
 //    actividad-principal en un iframe oculto y luego abrir actividad-detalle.
 (() => {
   const NAV_KEY = "emx-nav";
-  const NAV_TTL = 5 * 60_000;
   const read = () => localStorage.getItem("accessToken") || sessionStorage.getItem("accessToken") || "";
 
   // --- Navegación pedida por la extensión ---
-  // Los parámetros los arma eminusURL() en src/lib/links.js; `kind` llega a enterCourse() en src/lib/api.js.
   const params = new URLSearchParams(location.search);
-  const kind = params.get("emx");
-  if (kind === "activity" || kind === "content") {
-    const target = { kind, c: params.get("c"), a: params.get("a"), u: params.get("u"), ts: Date.now() };
-    if (/^\d+$/.test(target.c || "")) sessionStorage.setItem(NAV_KEY, JSON.stringify(target));
-    ["emx", "c", "a", "u"].forEach((k) => params.delete(k));
+  const nonce = params.get("emx");
+  if (nonce && /^[0-9a-f-]{36}$/.test(nonce)) {
+    sessionStorage.setItem(NAV_KEY, nonce);
+    params.delete("emx");
     const query = params.toString();
     history.replaceState(history.state, "", location.pathname + (query ? "?" + query : "") + location.hash);
-  }
-
-  function pendingTarget() {
-    try {
-      const target = JSON.parse(sessionStorage.getItem(NAV_KEY) || "null");
-      if (target && Date.now() - target.ts < NAV_TTL) return target;
-    } catch {
-      /* valor dañado */
-    }
-    sessionStorage.removeItem(NAV_KEY);
-    return null;
   }
 
   function chooseCourse(course, unit) {
@@ -51,7 +37,9 @@
       /* sin acceso a la caché */
     }
     try {
-      for (const reg of await navigator.serviceWorker.getRegistrations()) if (/aplicativo/i.test(reg.scope)) await reg.unregister();
+      for (const reg of await navigator.serviceWorker.getRegistrations()) {
+        if (reg.scope.startsWith(location.origin + "/aplicativoEminus/")) await reg.unregister();
+      }
     } catch {
       /* sin service workers */
     }
@@ -78,17 +66,23 @@
   }
 
   let navigating = false;
-  async function continueNavigation() {
-    const target = pendingTarget();
+  async function continueNavigation(token) {
+    const pending = sessionStorage.getItem(NAV_KEY);
     // Sin sesión en la web, Eminus muestra su acceso: se continúa en cuanto aparezca el token.
-    if (!target || navigating || !read()) return;
+    if (!pending || navigating || !/^[0-9a-f-]{36}$/.test(pending)) return;
     navigating = true;
-    sessionStorage.removeItem(NAV_KEY);
-    // Elegir el curso en el servidor con la sesión de esta página, como hace la web al entrar a un curso.
+    let result;
     try {
-      await chrome.runtime.sendMessage({ type: "enterCourse", courseId: target.c, kind: target.kind, token: read() });
+      result = await chrome.runtime.sendMessage({ type: "enterCourse", nonce: pending, token });
     } catch {
-      /* sin respuesta de la extensión: se intenta igual */
+      navigating = false;
+      return;
+    }
+    if (sessionStorage.getItem(NAV_KEY) === pending) sessionStorage.removeItem(NAV_KEY);
+    const target = result?.target;
+    if (!result?.ok || !target || read() !== token) {
+      navigating = false;
+      return;
     }
     if (target.kind === "content") {
       chooseCourse(target.c, target.u);
@@ -96,7 +90,6 @@
       location.assign(location.origin + "/eminus4/page/course/content/view/unit");
       return;
     }
-    if (!/^\d+$/.test(target.a || "")) return;
     chooseCourse(target.c, 0);
     await clearActivityCache();
     await preload(`${location.origin}/aplicativoEminus/actividad-principal/?courseId=${encodeURIComponent(target.c)}&_timestamp=${Date.now()}`);
@@ -111,12 +104,15 @@
     if (token !== last) {
       last = token;
       try {
-        chrome.runtime.sendMessage({ type: "webToken", token }).catch(() => {});
+        const retry = () => setTimeout(() => { if (last === token) last = ""; }, 30_000);
+        chrome.runtime.sendMessage({ type: "webToken", token }).then((result) => {
+          if (!result?.ok && !["invalid", "signedOut", "forbidden"].includes(result?.kind)) retry();
+        }, retry);
       } catch {
         /* la extensión se recargó: esta pestaña ya no tiene contexto */
       }
     }
-    continueNavigation();
+    continueNavigation(token);
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", send, { once: true });

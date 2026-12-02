@@ -69,7 +69,6 @@ export function activityRow(a, fresh, openActivity) {
   if (a.submitted) when = a.submittedAt ? `entregada ${shortDate(a.submittedAt)}` : "entregada";
   else if (a.deadline && a.deadline <= Date.now()) when = `venció ${dueLabel(a.deadline)}`;
   else if (a.deadline) when = dueLabel(a.deadline);
-  const sub = [c?.title, when].filter(Boolean).join(" · ");
 
   let value;
   if (a.submitted) {
@@ -81,7 +80,8 @@ export function activityRow(a, fresh, openActivity) {
   return row({
     badge: courseBadge(a.courseId),
     title: a.title,
-    sub,
+    sub: c?.title,
+    meta: when || null,
     value,
     tag: isNew ? "Nuevo" : null,
     navKey: `activity:${activityRef(a.courseId, a.id)}`,

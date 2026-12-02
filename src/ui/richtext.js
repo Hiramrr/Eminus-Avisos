@@ -1,6 +1,6 @@
 import { EMINUS_ORIGIN } from "../lib/links.js";
 
-// El HTML de Eminus se reconstruye con una lista de etiquetas permitidas: DOMParser crea un documento inerte.
+// El template evita que el navegador cargue recursos antes de que se revise el HTML.
 const ALLOWED = new Set([
   "P", "BR", "B", "STRONG", "I", "EM", "U", "S", "SUB", "SUP", "UL", "OL", "LI", "BLOCKQUOTE", "PRE", "CODE",
   "H1", "H2", "H3", "H4", "H5", "H6", "TABLE", "THEAD", "TBODY", "TR", "TD", "TH", "HR", "SPAN", "DIV", "A", "IMG",
@@ -11,7 +11,7 @@ function safeLink(raw) {
   if (!raw) return undefined;
   try {
     const url = new URL(String(raw).trim(), EMINUS_ORIGIN);
-    return ["https:", "http:", "mailto:"].includes(url.protocol) ? url.href : undefined;
+    if (!url.username && !url.password && ["https:", "http:", "mailto:"].includes(url.protocol)) return url.href;
   } catch {
     return undefined;
   }
@@ -32,7 +32,7 @@ function copy(node, out) {
       out.append(child.textContent);
       continue;
     }
-    if (!(child instanceof Element)) continue;
+    if (child.nodeType !== Node.ELEMENT_NODE || child.namespaceURI !== "http://www.w3.org/1999/xhtml") continue;
     const tag = child.tagName;
     if (DROP.has(tag)) continue;
     if (tag === "IFRAME" || tag === "VIDEO" || tag === "AUDIO") {
@@ -55,10 +55,10 @@ function copy(node, out) {
     } else if (tag === "IMG") {
       const src = safeLink(child.getAttribute("src"));
       if (!src || !src.startsWith("https://")) continue;
-      el.src = src;
       el.alt = child.getAttribute("alt") || "";
       el.loading = "lazy";
       el.referrerPolicy = "no-referrer";
+      el.src = src;
     } else if (tag === "TD" || tag === "TH") {
       const span = Number(child.getAttribute("colspan"));
       if (span > 1 && span < 20) el.colSpan = span;
@@ -72,8 +72,7 @@ export function renderRich(html) {
   const box = document.createElement("div");
   box.className = "rich";
   if (!html || !String(html).trim()) return box;
-  const doc = new DOMParser().parseFromString(String(html), "text/html");
-  copy(doc.body, box);
+  copy(parse(html), box);
   // Quita párrafos vacíos que Froala deja de sobra.
   box.querySelectorAll("p, div").forEach((p) => {
     if (!p.textContent.trim() && !p.querySelector("img, br, a")) p.remove();
@@ -89,5 +88,11 @@ export function renderRich(html) {
 
 export function plain(html) {
   if (!html) return "";
-  return new DOMParser().parseFromString(String(html), "text/html").body.textContent.replace(/\s+/g, " ").trim();
+  return parse(html).textContent.replace(/\s+/g, " ").trim();
+}
+
+function parse(html) {
+  const template = document.createElement("template");
+  template.innerHTML = String(html);
+  return template.content;
 }

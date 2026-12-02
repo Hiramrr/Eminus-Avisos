@@ -41,7 +41,8 @@ export function renderFeed({ openActivity, openElement }) {
 
 function feedRow(e, openActivity, openElement) {
   const [label, iconName, shape] = KIND[e.kind] || KIND.inbox;
-  const sub = [label, e.course, e.kind === "content" ? e.unit : null, ago(e.at)].filter(Boolean).join(" · ");
+  const where = [e.course, e.kind === "content" ? e.unit : null].filter(Boolean).join(" · ");
+  const what = `${label} · ${ago(e.at)}`;
   let value = null;
   if (e.kind === "grade") value = h("span", { class: "value done" }, grade(e.grade) + (e.maxGrade ? `/${grade(e.maxGrade)}` : ""));
   else if ((e.kind === "activity" || e.kind === "extension") && e.deadline > Date.now()) {
@@ -52,7 +53,8 @@ function feedRow(e, openActivity, openElement) {
   return row({
     badge: h("span", { class: `badge k-${e.kind} sh-${shape}`, svg: iconName }),
     title: e.title,
-    sub,
+    sub: where || what,
+    meta: where ? what : null,
     value,
     cls: e.read ? "read" : "unread",
     label: `${e.read ? "" : "Sin leer: "}${label}: ${e.title}`,

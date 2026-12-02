@@ -46,8 +46,13 @@
   transition: transform var(--motion-fast);
 }
 
+/* Se ladea al pasar el puntero y se endereza al quedar seleccionado. */
+.tile:not([aria-selected="true"]):hover svg {
+  transform: scale(1.08) rotate(-10deg);
+}
+
 .tile[aria-selected="true"] svg {
-  transform: scale(1.12) rotate(-6deg);
+  transform: scale(1.12);
 }
 
 .tile .count {
@@ -68,8 +73,8 @@
 }
 
 .tile[aria-selected="true"] .count {
-  background: var(--on-lavender);
-  color: var(--lavender);
+  background: var(--lime);
+  color: var(--on-lime);
 }
 
 .tile .count.hot {

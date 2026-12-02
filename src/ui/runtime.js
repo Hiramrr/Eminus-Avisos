@@ -4,7 +4,7 @@ import { toast } from "./dom.js";
 
 export const params = new URLSearchParams(location.search);
 // popup: el de la barra · panel: panel lateral · tab: pestaña completa · embed: panel flotante dentro de Eminus.
-export const mode = params.has("embed") ? "embed" : params.has("panel") ? "panel" : params.has("tab") ? "tab" : "popup";
+export const mode = window.top !== window ? "embed" : params.has("panel") ? "panel" : params.has("tab") ? "tab" : "popup";
 
 export function send(msg) {
   return chrome.runtime.sendMessage(msg).catch((error) => ({ ok: false, message: error.message }));

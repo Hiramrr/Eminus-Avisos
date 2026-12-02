@@ -39,10 +39,16 @@
   font-stretch: 108%;
   font-variation-settings: "ROND" 100;
   letter-spacing: -0.025em;
-  line-height: 1.1;
-  white-space: nowrap;
+  line-height: 1.18;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.head h1.long {
+  font-size: 22px;
 }
 
 .ibtn {

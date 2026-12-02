@@ -12,7 +12,7 @@ Todo lo que necesitas para llenar el **Panel para desarrolladores de Chrome Web 
    ```
 2. Entra al panel de desarrolladores y verifica el correo de contacto en **Publicador → Configuración**. [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole)
 3. Pulsa **Elemento nuevo (New item)** para subir el ZIP al borrador.
-   - Archivo: **`store/eminus-avisos-1.0.0.zip`**
+   - El ZIP `store/eminus-avisos-1.0.0.zip` corresponde al borrador de la versión 1.0.0. Empaqueta el código actual para incluir las correcciones de seguridad.
 
 La versión 1.0.0 toma el token de Eminus en automático y guarda ese token y la caché sin cifrado adicional. Antes de enviar a revisión, añade consentimiento explícito en la extensión antes de acceder a la sesión web, cifra los datos de usuario guardados y actualiza las declaraciones para la versión que envíes. [Guía de privacidad y manejo de datos](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)
 
@@ -44,7 +44,7 @@ Explora el contenido publicado de todos tus cursos agrupado por materia y unidad
 Mientras navegas en eminus.uv.mx, una píldora flotante muestra el tiempo restante para tu próxima entrega y tus novedades sin leer. Al pulsarla se abre un panel redimensionable sobre la página para consultar tus pendientes sin cambiar de pestaña (puedes desactivarlo en Ajustes).
 
 • Popup, panel lateral y pestaña completa
-Úsala desde el ícono de la barra, ábrela fija en el panel lateral de Chrome junto a tus pestañas o en vista amplia. Incluye tema claro, oscuro y automático según tu sistema.
+Úsala desde el ícono de la barra, ábrela fija en el panel lateral de Chrome junto a tus pestañas o en vista amplia. Elige entre seis paletas de color (Lavanda, Océano, Salvia, Sakura, Café y Grafito), cada una en modo claro, oscuro o automático según tu sistema.
 
 • Conexión rápida y privada
 Basta con iniciar sesión en Eminus como siempre para que la extensión detecte tu sesión, o puedes iniciar sesión directamente desde la extensión. Con la opción «Mantener sesión», tus credenciales se cifran localmente en tu navegador (AES-GCM de 256 bits) para renovar el token automáticamente.

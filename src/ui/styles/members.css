@@ -1,0 +1,104 @@
+/* ---------- Pestañas del curso ---------- */
+
+.course-seg {
+  width: fit-content;
+  max-width: 100%;
+  margin-top: 14px;
+}
+
+.d-kicker.teacher {
+  margin-top: 8px;
+  overflow-wrap: anywhere;
+}
+
+/* En el popup y los paneles angostos, las tres pestañas ocupan el ancho y sin contador. */
+@media (max-width: 479px) {
+  .course-seg {
+    width: 100%;
+  }
+
+  .course-seg button {
+    flex: 1;
+    padding: 0 6px;
+    text-align: center;
+  }
+
+  .course-seg .n {
+    display: none;
+  }
+}
+
+/* ---------- Integrantes ---------- */
+
+.member {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 12px 12px;
+  border-radius: 24px;
+  background: var(--surface);
+}
+
+.member-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 4px 0 0;
+}
+
+.avatar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  overflow: hidden;
+  border-radius: 50%;
+  font-size: 15px;
+  font-weight: 650;
+  background: color-mix(in srgb, var(--lavender) 40%, var(--surface-2));
+  color: var(--ink);
+}
+
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.member .row-title {
+  display: block;
+}
+
+.mail {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 2px 2px 2px 12px;
+  border-radius: 16px;
+  background: var(--bg);
+}
+
+.mail-text {
+  flex: 1;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+
+.mail-text:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.mail .ibtn {
+  width: 34px;
+  height: 34px;
+}
+
+.list.members {
+  align-items: start;
+}

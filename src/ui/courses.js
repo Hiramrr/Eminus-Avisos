@@ -5,6 +5,7 @@ import { tickClocks } from "./clocks.js";
 import { eminusButton, emptyState, groupTitle, makeView, plural, row } from "./components.js";
 import { courseContent } from "./content.js";
 import { courseBadge } from "./course-badge.js";
+import { courseMembers, loadMembers, teachers } from "./members.js";
 import { activities, course, courses, currentCourses, feed, snapshot, unreadRefs } from "./data.js";
 import { h, icon } from "./dom.js";
 import { moveView } from "./view-motion.js";
@@ -46,31 +47,44 @@ export function renderCourses({ search, openCourse }) {
 
 export function courseView(courseId, section, { goBack, openActivity, openElement }) {
   const c = course(courseId);
-  let current = section;
+  const order = ["activities", "content", "members"];
+  let current = order.includes(section) ? section : "activities";
+  let memberCount = null;
   const pane = h("div", { class: "tab-content" });
   const select = (next) => {
-    const direction = next === "content" ? "tab-next" : "tab-back";
+    const direction = order.indexOf(next) > order.indexOf(current) ? "tab-next" : "tab-back";
     moveView(next === current ? null : direction, pane, () => {
       current = next;
       draw();
       return pane;
     });
   };
-  const activitiesTab = h("button", { onclick: () => select("activities") });
-  const contentTab = h("button", { onclick: () => select("content") });
-  const seg = h("div", { class: "seg", style: { "margin-top": "14px", width: "fit-content" } }, activitiesTab, contentTab);
+  const tabs = Object.fromEntries(order.map((id) => [id, h("button", { onclick: () => select(id) })]));
+  const seg = h("div", { class: "seg course-seg" }, order.map((id) => tabs[id]));
+  const label = (button, text, n) => button.replaceChildren(text, n ? h("span", { class: "n" }, ` · ${n}`) : "");
+  const teacherLine = h("p", { class: "d-kicker teacher", hidden: true });
+  const showMembers = (members) => {
+    memberCount = members.length;
+    label(tabs.members, "Integrantes", memberCount);
+    const names = teachers(members);
+    teacherLine.hidden = !names.length;
+    teacherLine.textContent = names.length ? `${names.length > 1 ? "Docentes" : "Docente"}: ${names.join(", ")}` : "";
+  };
   const draw = () => {
     const units = snapshot.data?.content?.[courseId];
     const count = units ? units.reduce((n, u) => n + u.elements.length, 0) : 0;
     const acts = activities().filter((a) => a.courseId === courseId).length;
-    activitiesTab.setAttribute("aria-pressed", String(current === "activities"));
-    contentTab.setAttribute("aria-pressed", String(current === "content"));
-    activitiesTab.textContent = `Actividades${acts ? ` · ${acts}` : ""}`;
-    contentTab.textContent = `Contenido${count ? ` · ${count}` : ""}`;
-    pane.replaceChildren(...(current === "activities" ? courseActivities(courseId, openActivity) : courseContent(courseId, openElement)));
+    for (const id of order) tabs[id].setAttribute("aria-pressed", String(current === id));
+    label(tabs.activities, "Actividades", acts);
+    label(tabs.content, "Contenido", count);
+    label(tabs.members, "Integrantes", memberCount);
+    const parts = current === "activities" ? courseActivities(courseId, openActivity) : current === "content" ? courseContent(courseId, openElement) : courseMembers(courseId, showMembers);
+    pane.replaceChildren(...parts);
     tickClocks(pane);
   };
-  const body = h("div", {}, h("h1", { class: "d-title" }, c?.title || "Curso"), seg, pane);
+  // Se piden al abrir el curso para mostrar al docente y el número de integrantes.
+  loadMembers(courseId).then(showMembers, () => {});
+  const body = h("div", {}, h("h1", { class: "d-title" }, c?.title || "Curso"), teacherLine, seg, pane);
   const view = makeView("Cursos", body, { goBack, action: eminusButton({ courseId, unitId: 0 }, "Abrir el curso en Eminus") });
   view.redraw = draw;
   draw();
