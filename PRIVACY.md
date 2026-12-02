@@ -1,6 +1,6 @@
 # Política de Privacidad — Eminus Avisos
 
-**Última actualización:** 1 de diciembre de 2026
+**Última actualización:** 2 de diciembre de 2026
 
 **Eminus Avisos** es una extensión independiente y no oficial para Google Chrome diseñada para ayudar a estudiantes de la Universidad Veracruzana (UV) a consultar sus actividades, fechas límite, contenido y avisos de la plataforma **Eminus** (`eminus.uv.mx`). Este proyecto no está afiliado, respaldado ni administrado por la Universidad Veracruzana.
 
@@ -11,8 +11,10 @@
 Para funcionar, Eminus Avisos accede únicamente a los datos estrictamente necesarios de tu cuenta en `https://eminus.uv.mx/`:
 
 - **Información de autenticación:**
-  - La versión 1.0.0 detecta automáticamente el token de una sesión activa en `eminus.uv.mx`. También puede obtener un token mediante el formulario de acceso de la extensión.
-  - Si dejas marcada la opción **«Mantener sesión»** al iniciar sesión en la extensión, tu usuario y contraseña de Eminus se cifran en tu navegador usando **AES-GCM de 256 bits** con una llave no exportable guardada en IndexedDB.
+  - La extensión detecta automáticamente el token de una sesión activa en `eminus.uv.mx`. También puede obtener un token mediante su formulario de acceso.
+  - Al enviar el formulario de acceso de Eminus, la extensión conserva temporalmente en memoria el usuario y la contraseña de esa pestaña para ofrecerte guardar el perfil si inicias sesión. La copia temporal se elimina al descartar o guardar el perfil, al cerrar la pestaña o en la primera limpieza después de diez minutos.
+  - Si aceptas **«Guardar»** en Eminus o eliges **«Guardar perfil»** al entrar desde la extensión, esta cifra el usuario y la contraseña con **AES-GCM de 256 bits**. La llave no exportable queda en IndexedDB. Puedes guardar hasta seis perfiles. El selector usa el nombre, el usuario y la dirección de la foto de cada perfil, que se guardan sin cifrar.
+  - El service worker descifra la contraseña para iniciar sesión con Eminus o renovar el token. Al elegir un perfil en la página de Eminus, la extensión completa el formulario oficial de esa pestaña. Si el acceso web falla, vuelve a mostrar ese formulario. Si Eminus rechaza la contraseña al entrar desde la extensión o al renovar el token, la extensión borra la contraseña guardada. Los perfiles quedan en el navegador.
 - **Información básica de perfil:** tu nombre, apellidos, identificador de cuenta y correo institucional devueltos por la API de Eminus para mostrarlos en la sección de Ajustes.
 - **Integrantes de tus cursos:** al abrir un curso, la extensión consulta en Eminus la lista de integrantes (nombre, rol, correo institucional, foto y último acceso) para mostrarte a tus docentes y compañeros, igual que la sección «Integrantes» de Eminus. Esta lista solo se mantiene en memoria mientras la extensión está abierta: no se guarda en `chrome.storage` ni se comparte con nadie.
 - **Contenido académico de Eminus:** tus cursos actuales, actividades, fechas límite, estado de entrega, calificaciones, retroalimentación, unidades, archivos descargables y contadores de mensajes, foros y exámenes.
@@ -39,8 +41,9 @@ La Universidad Veracruzana, operadora de Eminus, recibe las solicitudes necesari
 
 Tienes control total sobre tu información en cualquier momento:
 
-- Al pulsar **«Cerrar sesión»** en los ajustes de la extensión, se eliminan el token de sesión, las credenciales cifradas con su llave en IndexedDB, la caché de cursos y actividades y el historial de novedades. La extensión también retira sus avisos activos del navegador.
-- Si vuelves a abrir Eminus con una sesión web activa, la versión 1.0.0 puede conectarse de nuevo.
+- Al pulsar **«Cerrar sesión»** en los ajustes de la extensión, se eliminan el token de sesión, la caché de cursos y actividades y el historial de novedades. La extensión también retira sus avisos activos del navegador. Los perfiles guardados se conservan para volver a entrar.
+- Al quitar un perfil (en el acceso o en **Ajustes → Perfiles**), se eliminan su contraseña cifrada y sus datos visibles; al quitar el último, también se borra la llave de IndexedDB.
+- Si vuelves a abrir Eminus con una sesión web activa, la extensión puede conectarse de nuevo.
 - Desinstalar la extensión elimina sus datos guardados en Chrome. Los archivos descargados quedan en el dispositivo hasta que los borres.
 
 ---
@@ -57,8 +60,8 @@ Si tienes dudas sobre esta política de privacidad o deseas reportar un problema
 
 **Eminus Avisos** is an unofficial Chrome extension for Universidad Veracruzana's Eminus platform (`https://eminus.uv.mx/`).
 
-- **Data handled:** Authentication tokens (and optional user credentials for auto-renewal, encrypted locally with AES-GCM 256-bit using a non-exportable IndexedDB key), basic student profile info (name, email, account ID), course members shown on demand (name, role, institutional email, photo and last access; kept in memory only, never stored), and academic course content (courses, assignments, deadlines, grades, files, and notification counters) retrieved from `eminus.uv.mx`.
-- **Storage and transmission:** The extension stores the token and cached course data in Chrome without additional extension-level encryption. Direct storage access is limited to internal extension contexts. Sign-in and course requests go directly to Eminus over HTTPS. External images and links may contact their providers.
+- **Data handled:** Authentication tokens, optional saved sign-in profiles, basic student profile info, course members shown on demand, and academic course content retrieved from `eminus.uv.mx`. Course member details stay in memory while the extension is open.
+- **Storage and transmission:** The extension briefly holds submitted portal login details in memory to offer to save a profile. If you choose to save, it encrypts your credentials with AES-GCM 256 and a non-exportable IndexedDB key. Chrome stores the session token and course cache without additional extension-level encryption. Sign-in and course requests go directly to Eminus over HTTPS. External images and links may contact their providers.
 - **Use and sharing:** Data is used for the agenda, reminders and access to courses. The extension uses no developer servers, advertising or analytics and does not sell user data.
-- **Deletion:** Signing out in Settings clears the token, saved credentials, cached data, notification feed, and active extension notifications. Opening Eminus again with an active web session can reconnect the extension.
+- **Deletion:** Signing out in Settings clears the token, cache, feed, and active extension notifications. Use the saved profile selector or Settings to remove a saved profile and its credentials. Opening Eminus again with an active web session can reconnect the extension.
 - **Contact:** [https://github.com/Hiramrr/Eminus-Avisos/issues](https://github.com/Hiramrr/Eminus-Avisos/issues)
