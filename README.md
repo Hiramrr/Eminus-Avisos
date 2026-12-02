@@ -83,4 +83,6 @@ También se probó la extensión cargada en Chrome for Testing 158, con la red d
 
 ## Privacidad
 
-Los datos solo viajan entre tu navegador y `eminus.uv.mx`. Se guardan en `chrome.storage.local` de este perfil. Al cerrar sesión se borran el token, las credenciales, la caché y las novedades.
+Las consultas de cuenta se hacen directamente con `eminus.uv.mx`. Al cerrar sesión se borran el token, las credenciales guardadas, la caché y las novedades. [Política de privacidad](PRIVACY.md)
+
+El ZIP, las capturas y los textos de la ficha están en la [guía de publicación en Chrome Web Store](store/PUBLICAR_CHROME_WEB_STORE.md).
